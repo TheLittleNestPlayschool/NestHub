@@ -266,6 +266,7 @@
 .nh-talk-action-mini-info{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;min-width:0}
 .nh-talk-action-mini-name{font-size:.82rem;line-height:1.25;color:#2e4437;overflow-wrap:anywhere;min-width:0}
 .nh-talk-action-mini-date{font-size:.67rem;color:#66796b;white-space:nowrap}
+.nh-talk-action-mini-due{margin-top:5px;font-size:.7rem;line-height:1.4;color:#4f7159;font-weight:700;overflow-wrap:anywhere}
 .nh-talk-action-mini-outcome{margin-top:3px;font-size:.66rem;color:#6f8174;text-transform:capitalize}
 .nh-talk-action-mini-controls{grid-column:2;align-self:center}
 .nh-talk-action-mini .nh-talk-action-submit{padding:8px 10px;font-size:.69rem;white-space:nowrap}
@@ -659,6 +660,8 @@ info.append(talkEl('strong','nh-talk-action-mini-name',String(data.child_name||d
 const time=talkActionShortDate(row.scheduled_at);
 if(time)info.append(talkEl('span','nh-talk-action-mini-date',time));
 heading.append(info);
+const deadline=talkActionShortDate(row.due_at);
+if(deadline&&talkActiveStatuses.has(status))heading.append(talkEl('div','nh-talk-action-mini-due','Response due: '+deadline));
 if(['submitted','completed','cancelled'].includes(status)&&row.response_outcome)heading.append(talkEl('div','nh-talk-action-mini-outcome','Outcome: '+String(row.response_outcome).replace(/_/g,' ')));
 card.append(heading);
 const controls=talkEl('div','nh-talk-action-mini-controls','');
