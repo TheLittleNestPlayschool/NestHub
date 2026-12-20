@@ -1,11 +1,12 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell} from './nh_shell.js?v=2';
+import {createNestHubShell} from './nh_shell.js?v=3';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
 const loginView=$('loginView'),homeView=$('homeView'),form=$('loginForm'),button=$('signInButton'),message=$('loginMessage');
 const drafts={roster:'',update:''};let kind='update',submitting=false;
 const ROSTER_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_roster_submit';
 const CONTEXT_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_get_context';
+const DASHBOARD_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_dashboard';
 const CALENDAR_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_session_calendar';
 let calendarRequest=0,calendarData=null;
 const dayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -52,6 +53,26 @@ if(!res.ok)throw new Error(data.message||data.error||'Calendar request failed');
 calendarData=data;$('nhCalendarStatus').textContent=data.calendar_records.length?'':'Counts not yet updated for this period. Missing values are marked —.';renderCalendar();
 const scroll=$('nhCalendarScroll');if(scroll.scrollWidth>scroll.clientWidth){const todayColumn=calToday.getDay(),dayWidth=scroll.scrollWidth/7;scroll.scrollLeft=Math.max(0,(todayColumn-1)*dayWidth)}else scroll.scrollLeft=0;
 }catch(error){if(request===calendarRequest)$('nhCalendarStatus').textContent='Unable to load calendar: '+(error?.message||'Unknown error')}}
+let dashboardRequest=0;
+function validDashboard(data){
+if(!data||!Number.isInteger(data.franchise_id)||data.franchise_id<=0)return false;
+const counts=['active_students','capacity','assigned_students','available_spaces','new_inquiries','new_enrollments','ad_enrollments'];
+if(!counts.every(k=>Number.isInteger(data[k])&&data[k]>=0))return false;
+if(!(data.occupancy_percent===null||(typeof data.occupancy_percent==='number'&&Number.isFinite(data.occupancy_percent)&&data.occupancy_percent>=0)))return false;
+return typeof data.month_start==='string'&&/^\d{4}-\d{2}-01$/.test(data.month_start)&&Number.isFinite(Date.parse(data.month_start+'T00:00:00+08:00'));
+}
+async function loadDashboard(){
+const token=readNestHubSession()?.token;if(!token)return;
+const seq=++dashboardRequest;
+const current=()=>seq===dashboardRequest&&readNestHubSession()?.token===token;
+shell.dashboardMetrics('loading');
+try{
+const res=await fetch(DASHBOARD_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
+const data=await res.json().catch(()=>null);
+if(!res.ok||!validDashboard(data))throw new Error('Dashboard response unavailable or invalid');
+if(current())shell.dashboardMetrics('ready',data);
+}catch(error){if(current()){shell.dashboardMetrics('error');console.warn('NestHub dashboard unavailable:',error?.message||error)}}
+}
 let contextRequest=0;
 function resetHubHeader(){$('hubWelcome').replaceChildren();const first=document.createElement('span');first.textContent='Welcome';const second=document.createElement('span');second.textContent='NestHub';$('hubWelcome').append(first,second);$('hubSaying').replaceChildren()}
 async function loadHubHeader(){
@@ -89,7 +110,7 @@ $('placeholderPage').classList.toggle('hidden',primary.includes(page));
 $('moduleBackBar').classList.toggle('hidden',page==='dashboard');
 $('hubSignOutFooter').classList.toggle('hidden',page!=='dashboard');
 shell.select(page,tab);
-if(page==='dashboard')loadHubActionRequests();
+if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
 function showKind(next){
@@ -117,7 +138,7 @@ try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type'
 catch(error){showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{contextRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{contextRequest++;dashboardRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
