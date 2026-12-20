@@ -76,6 +76,30 @@ const content=document.createElement('div'),title=document.createElement('strong
 const b=document.createElement('button');b.type='button';b.className='nh-shell-link';b.textContent='Open →';b.dataset.nhPage='messages';b.dataset.nhFolder='actions';div.append(holder,content,b);target.append(div);
 }
 }
+function sessionOverview(state,rows=[]){
+const target=el('nhSessionOverview');if(!target)return;target.replaceChildren();
+const text=(tag,str,cls)=>{const e=document.createElement(tag);e.textContent=str;if(cls)e.className=cls;return e};
+if(state!=='ready'){target.append(text('p',state==='loading'?'Loading schedules…':'Schedules unavailable. Reopen Sessions to retry.','nh-empty'));return}
+const activeCount=rows.filter(r=>r.is_active).length;
+target.append(text('p',activeCount+' active schedules · '+(rows.length-activeCount)+' inactive'));
+const filter=document.createElement('select');filter.setAttribute('aria-label','Filter enrollment schedules');
+for(const [value,label] of [['active','Active schedules'],['inactive','Inactive schedules'],['all','All schedules']]){const option=text('option',label);option.value=value;filter.append(option)}
+target.append(filter);
+const list=document.createElement('div');target.append(list);
+const render=()=>{
+list.replaceChildren();
+const visible=rows.filter(r=>filter.value==='all'||(filter.value==='active'?r.is_active:!r.is_active)).sort((a,b)=>String(a.start_time_slot).localeCompare(String(b.start_time_slot))||String(a.name).localeCompare(String(b.name)));
+if(!visible.length){list.append(text('p','No schedules in this view.','nh-empty'));return}
+for(const r of visible){
+const row=document.createElement('div');row.className='nh-item';
+const mark=document.createElement('span');mark.className='nh-icon';mark.innerHTML=icon('calendar');
+const details=document.createElement('div');
+details.append(text('strong',r.name||'Schedule #'+r.id),text('small',r.scheduled_days.join(', ')+' · '+r.start_time_slot+'–'+r.end_time_slot),text('small',(r.is_active?'Active':'Inactive')+' · '+(r.display?'Shown on calendar':'Not shown on calendar')+(r.description?' · '+r.description:'')));
+const counts=document.createElement('div');counts.append(text('strong',String(r.enrolled_students)+' enrolled'),text('small','Configured max: '+(r.max_students??'—')));
+row.append(mark,details,counts);list.append(row);
+}
+};filter.addEventListener('change',render);render();
+}
 function renderWorkspace(page,t){
 if(page==='more'){
 placeholder.innerHTML=heading('More')+'<div class="nh-menu-grid">'+nav.filter(n=>['learning','parents','collections','franchise'].includes(n[0])).map(n=>'<button class="nh-summary-card" type="button" '+go(n[0])+'><span class="nh-icon">'+icon(n[2])+'</span><strong>'+n[1]+'</strong></button>').join('')+'</div><div class="nh-shell-card" style="margin-top:16px"><button class="nh-cta" type="button" data-nh-signout>Sign out</button></div>';return;}
@@ -83,7 +107,7 @@ const title=nav.find(n=>n[0]===page)?.[1]||'NestHub';
 const ts=tabs[page]||[];selected=ts.includes(t)?t:ts[0]||'';
 const tabHtml=ts.map(v=>'<button type="button" class="nh-tab '+(v===selected?'active':'')+'" '+go(page,v)+' aria-pressed="'+(v===selected)+'">'+v+'</button>').join('');
 let content;
-if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+'<p class="nh-empty">Session configurations are maintained by Head Office. Capacity reporting is provisional until schedules are verified.</p>';
+if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Enrollment schedules','<p>Schedules are managed by Head Office. Overlapping schedules may share a class; configured limits are not confirmed availability.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
 else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
@@ -100,5 +124,5 @@ el('nhDate').textContent=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila'
 if(!['dashboard','roster','calendar','messages'].includes(page))renderWorkspace(page,t);
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-nh-page],[data-nh-signout]');if(!b||!root.contains(b))return;if(b.hasAttribute('data-nh-signout')){signOut();return}openPage(b.dataset.nhPage,b.dataset.nhTab||'',b.dataset.nhKind||'',b.dataset.nhFolder||'')});
-return {select,context,dashboardRequests,dashboardMetrics,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle')}};
+return {select,context,dashboardRequests,dashboardMetrics,sessionOverview,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle');placeholder.replaceChildren()}};
 }
