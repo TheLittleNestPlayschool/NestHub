@@ -27,7 +27,7 @@ const el=id=>document.getElementById(id);
 const item=(key,title,desc,action,p,k='',f='')=>'<div class="nh-item"><span class="nh-icon">'+icon(key)+'</span><div><strong>'+title+'</strong><small>'+desc+'</small></div><button type="button" class="nh-shell-link" data-nh-page="'+p+'" data-nh-kind="'+k+'" data-nh-folder="'+f+'">'+action+' →</button></div>';
 const card=(title,html,link='')=>'<section class="nh-shell-card"><div class="nh-card-heading"><h2>'+title+'</h2>'+link+'</div>'+html+'</section>';
 const go=(p,t='')=>'data-nh-page="'+p+'" data-nh-tab="'+t+'"';
-const metric=(title,key,p,t)=>'<button type="button" class="nh-summary-card" '+go(p,t)+'><span class="nh-icon">'+icon(key)+'</span><small>'+title+'</small><strong>—</strong><small>Not connected</small></button>';
+const metric=(title,key,p,t,id)=>'<button type="button" class="nh-summary-card" '+go(p,t)+'><span class="nh-icon">'+icon(key)+'</span><small>'+title+'</small><strong id="nhMetric-'+id+'">—</strong><small id="nhMetricNote-'+id+'">Loading…</small></button>';
 const heading=(title,desc='')=>'<div class="nh-work-title"><div><h1>'+title+'</h1><p>'+desc+'</p></div></div>';
 const calendarItems=()=>item('calendar','View calendar','Session availability, trials and makeups','Open','calendar')+item('task','Calendar update','Report a schedule change','Open','roster','update')+item('task','Weekly roster','Submit your class listing','Open','roster','roster');
 const requests=()=>item('inbox','Free trials & visits','Scheduled appointments and feedback','Open','messages','','trials')+item('task','Action required','Requests from Head Office','Open','messages','','actions');
@@ -37,7 +37,7 @@ let active='dashboard',selected='',person='',branch='';
 const root=el('homeView'),dash=el('dashboardPage'),placeholder=el('nhWorkspace');
 el('nhSidebar').innerHTML='<div class="nh-brand"><img src="https://thelittlenestplayschool.github.io/TheLittleNest/mainlogo1.png" alt="The Little Nest Playschool"><span>NestHub<small>Franchise management</small></span></div><div class="nh-branch"><span class="nh-avatar" id="nhBranchInitials">LN</span><div><strong id="nhBranch">My playschool</strong><small id="nhOwner"></small></div></div><nav id="nhDesktopNav" aria-label="Main navigation"></nav><div class="nh-sidebar-exit"><button type="button" data-nh-signout>Sign out</button></div>';
 el('nhHeader').innerHTML='<div class="nh-mobile-brand">NestHub<small id="nhMobileBranch">My playschool</small></div><div id="nhBreadcrumb">NestHub / Overview</div><div class="nh-header-actions"><button type="button" class="nh-shell-action" data-nh-page="messages" data-nh-folder="actions" aria-label="Action requests">'+icon('bell')+'</button><button type="button" class="nh-avatar" id="nhAccountInitials" '+go('franchise','Account')+' aria-label="Account">LN</button></div>';
-dash.innerHTML='<div class="nh-work-title"><div><h1 id="nhGreeting">Welcome to NestHub</h1><p>Your playschool at a glance.</p></div><span class="nh-date" id="nhDate"></span></div><div class="nh-shell-grid">'+card('Needs your attention','<div id="nhDashboardRequests" role="status" class="nh-empty">Loading requests…</div>','<button class="nh-shell-link" type="button" data-nh-page="messages" data-nh-folder="actions">View requests →</button>')+card('Calendar & rosters',calendarItems())+'</div><div class="nh-summary-grid">'+metric('Active students','user','school','Students')+metric('Session occupancy','school','school','Sessions')+metric('New inquiries','growth','growth','Pipeline')+metric('New enrollments','award','growth','Overview')+'</div><div class="nh-shell-grid">'+card('Learning & parent experience','<p>Learning delivery, media coverage and achievements will be connected to NestGuide and NestHome.</p>'+item('parents','Parent experience','View upcoming reporting sections','Open','parents'))+card('Tuition collections','<p>Tuition collection reporting will be connected to recorded receipts.</p>'+item('collections','Collections','View reporting sections','Open','collections'))+'</div>'+card('Communications',requests()+item('inbox','Messages','Talk with Head Office and your team','Open','messages','','conversations'));
+dash.innerHTML='<div class="nh-work-title"><div><h1 id="nhGreeting">Welcome to NestHub</h1><p>Your playschool at a glance.</p></div><span class="nh-date" id="nhDate"></span></div><div class="nh-shell-grid">'+card('Needs your attention','<div id="nhDashboardRequests" role="status" class="nh-empty">Loading requests…</div>','<button class="nh-shell-link" type="button" data-nh-page="messages" data-nh-folder="actions">View requests →</button>')+card('Calendar & rosters',calendarItems())+'</div><div class="nh-summary-grid">'+metric('Active students','user','school','Students','students')+metric('Session occupancy','school','school','Sessions','occupancy')+metric('New inquiries','growth','growth','Pipeline','inquiries')+metric('New enrollments','award','growth','Overview','enrollments')+'</div><div class="nh-shell-grid">'+card('Learning & parent experience','<p>Learning delivery, media coverage and achievements will be connected to NestGuide and NestHome.</p>'+item('parents','Parent experience','View upcoming reporting sections','Open','parents'))+card('Tuition collections','<p>Tuition collection reporting will be connected to recorded receipts.</p>'+item('collections','Collections','View reporting sections','Open','collections'))+'</div>'+card('Communications',requests()+item('inbox','Messages','Talk with Head Office and your team','Open','messages','','conversations'));
 function initial(s,fallback){return (s||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase()||fallback}
 function context(data={}){
 const user=data.user||data.franchise_user||{};
@@ -45,6 +45,23 @@ const f=Array.isArray(data.franchise)?data.franchise[0]:(data.franchise||data.br
 person=String(user.name||user.full_name||user.preferred_name||user.first_name||'');
 branch=String(f?.branch_name||f?.name||user.branch_name||user.franchise_name||'');
 el('nhBranch').textContent=branch||'My playschool';el('nhMobileBranch').textContent=branch||'My playschool';el('nhOwner').textContent=person;el('nhBranchInitials').textContent=initial(branch,'LN');el('nhAccountInitials').textContent=initial(person,'LN');el('nhGreeting').textContent=person?'Welcome, '+person.split(' ')[0]+'.':'Welcome to NestHub';
+}
+function dashboardMetrics(state,data={}){
+const keys=['students','occupancy','inquiries','enrollments'];
+const set=(id,value,note)=>{el('nhMetric-'+id).textContent=value;el('nhMetricNote-'+id).textContent=note};
+if(state!=='ready'){
+const note=state==='loading'?'Loading…':state==='error'?'Unavailable · reopen Home to retry':'—';
+for(const key of keys)set(key,'—',note);
+return;
+}
+const number=new Intl.NumberFormat('en-PH');
+const fmt=n=>number.format(n);
+const month=new Intl.DateTimeFormat('en-PH',{month:'short',year:'numeric',timeZone:'Asia/Manila'}).format(new Date(data.month_start+'T00:00:00+08:00'));
+const outside=data.active_students-data.assigned_students;
+set('students',fmt(data.active_students),outside>0?fmt(outside)+' outside displayed sessions':'Active enrollment');
+set('occupancy',data.occupancy_percent===null?'—':new Intl.NumberFormat('en-PH',{maximumFractionDigits:1}).format(data.occupancy_percent)+'%',fmt(data.assigned_students)+' of '+fmt(data.capacity)+' · '+fmt(data.available_spaces)+' available');
+set('inquiries',fmt(data.new_inquiries),month);
+set('enrollments',fmt(data.new_enrollments),month+' · '+fmt(data.ad_enrollments)+' in Ads Journey');
 }
 function dashboardRequests(state,rows=[]){
 const target=el('nhDashboardRequests');target.replaceChildren();target.className='nh-empty';
@@ -83,5 +100,5 @@ el('nhDate').textContent=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila'
 if(!['dashboard','roster','calendar','messages'].includes(page))renderWorkspace(page,t);
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-nh-page],[data-nh-signout]');if(!b||!root.contains(b))return;if(b.hasAttribute('data-nh-signout')){signOut();return}openPage(b.dataset.nhPage,b.dataset.nhTab||'',b.dataset.nhKind||'',b.dataset.nhFolder||'')});
-return {select,context,dashboardRequests,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle')}};
+return {select,context,dashboardRequests,dashboardMetrics,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle')}};
 }
