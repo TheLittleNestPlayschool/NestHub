@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell} from './nh_shell.js?v=3';
+import {createNestHubShell} from './nh_shell.js?v=4';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
 const loginView=$('loginView'),homeView=$('homeView'),form=$('loginForm'),button=$('signInButton'),message=$('loginMessage');
