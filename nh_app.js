@@ -2,7 +2,7 @@ import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'
 import {createNestHubShell} from './nh_shell.js?v=9';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
-import {validTeacherList,renderTeacherDirectory} from './nh_teachers.js?v=1';
+import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=2';
 import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
@@ -69,7 +69,16 @@ try{
 const res=await fetch(TEACHER_LIST_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
 const data=await res.json().catch(()=>null);
 if(!res.ok||!validTeacherList(data))throw new Error('Invalid teacher directory response');
-if(current()){usageEvent('report_loaded',{operation:'teacher_list'});renderTeacherDirectory($('nhTeacherDirectory'),'ready',data,usageEvent)}
+if(current()){usageEvent('report_loaded',{operation:'teacher_list'});renderTeacherDirectory($('nhTeacherDirectory'),'ready',data,usageEvent,async(id,signal)=>{
+try{
+const url=new URL('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_teacher_detail');url.searchParams.set('teacher_id',String(id));
+const res=await fetch(url.toString(),{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal});
+const detail=await res.json().catch(()=>null);
+if(!current()||signal.aborted)throw new Error('Profile closed');
+if(!res.ok||!validTeacherDetail(detail,id))throw new Error('Invalid teacher detail');
+usageEvent('report_loaded',{operation:'teacher_detail'});return detail;
+}catch(error){if(current()&&!signal.aborted)usageEvent('api_failed',{operation:'teacher_detail'});throw error}
+})}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'teacher_list'});renderTeacherDirectory($('nhTeacherDirectory'),'error');console.warn('NestHub teachers unavailable')}}
 }
 let familyListRequest=0;
