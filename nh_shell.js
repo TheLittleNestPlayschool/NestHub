@@ -37,7 +37,7 @@ let active='dashboard',selected='',person='',branch='';
 const root=el('homeView'),dash=el('dashboardPage'),placeholder=el('nhWorkspace');
 el('nhSidebar').innerHTML='<div class="nh-brand"><img src="https://thelittlenestplayschool.github.io/TheLittleNest/mainlogo1.png" alt="The Little Nest Playschool"><span>NestHub<small>Franchise management</small></span></div><div class="nh-branch"><span class="nh-avatar" id="nhBranchInitials">LN</span><div><strong id="nhBranch">My playschool</strong><small id="nhOwner"></small></div></div><nav id="nhDesktopNav" aria-label="Main navigation"></nav><div class="nh-sidebar-exit"><button type="button" data-nh-signout>Sign out</button></div>';
 el('nhHeader').innerHTML='<div class="nh-mobile-brand">NestHub<small id="nhMobileBranch">My playschool</small></div><div id="nhBreadcrumb">NestHub / Overview</div><div class="nh-header-actions"><button type="button" class="nh-shell-action" data-nh-page="messages" data-nh-folder="actions" aria-label="Action requests">'+icon('bell')+'</button><button type="button" class="nh-avatar" id="nhAccountInitials" '+go('franchise','Account')+' aria-label="Account">LN</button></div>';
-dash.innerHTML='<div class="nh-work-title"><div><h1 id="nhGreeting">Welcome to NestHub</h1><p>Your playschool at a glance.</p></div><span class="nh-date" id="nhDate"></span></div><div class="nh-shell-grid">'+card('Needs your attention','<div id="nhDashboardRequests" role="status" class="nh-empty">Loading requests…</div>','<button class="nh-shell-link" type="button" data-nh-page="messages" data-nh-folder="actions">View requests →</button>')+card('Calendar & rosters',calendarItems())+'</div><div class="nh-summary-grid">'+metric('Active students','user','school','Students','students')+metric('Configured occupancy','school','school','Sessions','occupancy')+metric('New inquiries','growth','growth','Pipeline','inquiries')+metric('New enrollments','award','growth','Overview','enrollments')+'</div><div class="nh-shell-grid">'+card('Learning & parent experience','<p>Learning delivery, media coverage and achievements will be connected to NestGuide and NestHome.</p>'+item('parents','Parent experience','View upcoming reporting sections','Open','parents'))+card('Tuition collections','<p>Tuition collection reporting will be connected to recorded receipts.</p>'+item('collections','Collections','View reporting sections','Open','collections'))+'</div>'+card('Communications',requests()+item('inbox','Messages','Talk with Head Office and your team','Open','messages','','conversations'));
+dash.innerHTML='<div class="nh-work-title"><div><h1 id="nhGreeting">Welcome to NestHub</h1><p>Your playschool at a glance.</p></div><span class="nh-date" id="nhDate"></span></div><div class="nh-shell-grid">'+card('Needs your attention','<div id="nhDashboardRequests" role="status" class="nh-empty">Loading requests…</div>','<button class="nh-shell-link" type="button" data-nh-page="messages" data-nh-folder="actions">View requests →</button>')+card('Calendar & rosters',calendarItems())+'</div><div class="nh-summary-grid">'+metric('Active students','user','school','Students','students')+metric('Weekly occupancy','school','school','Sessions','occupancy')+metric('New inquiries','growth','growth','Pipeline','inquiries')+metric('New enrollments','award','growth','Overview','enrollments')+'</div><div class="nh-shell-grid">'+card('Learning & parent experience','<p>Learning delivery, media coverage and achievements will be connected to NestGuide and NestHome.</p>'+item('parents','Parent experience','View upcoming reporting sections','Open','parents'))+card('Tuition collections','<p>Tuition collection reporting will be connected to recorded receipts.</p>'+item('collections','Collections','View reporting sections','Open','collections'))+'</div>'+card('Communications',requests()+item('inbox','Messages','Talk with Head Office and your team','Open','messages','','conversations'));
 function initial(s,fallback){return (s||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase()||fallback}
 function context(data={}){
 const user=data.user||data.franchise_user||{};
@@ -57,9 +57,8 @@ return;
 const number=new Intl.NumberFormat('en-PH');
 const fmt=n=>number.format(n);
 const month=new Intl.DateTimeFormat('en-PH',{month:'short',year:'numeric',timeZone:'Asia/Manila'}).format(new Date(data.month_start+'T00:00:00+08:00'));
-const outside=data.active_students-data.assigned_students;
-set('students',fmt(data.active_students),outside>0?fmt(outside)+' outside displayed sessions':'Active enrollment');
-set('occupancy',data.occupancy_percent===null?'—':new Intl.NumberFormat('en-PH',{maximumFractionDigits:1}).format(data.occupancy_percent)+'%',fmt(data.assigned_students)+' of '+fmt(data.capacity)+' · provisional');
+set('students',fmt(data.active_students),'Active enrollment');
+set('occupancy','—','Loading class schedules…');
 set('inquiries',fmt(data.new_inquiries),month);
 set('enrollments',fmt(data.new_enrollments),month+' · '+fmt(data.ad_enrollments)+' in Ads Journey');
 }
@@ -76,29 +75,46 @@ const content=document.createElement('div'),title=document.createElement('strong
 const b=document.createElement('button');b.type='button';b.className='nh-shell-link';b.textContent='Open →';b.dataset.nhPage='messages';b.dataset.nhFolder='actions';div.append(holder,content,b);target.append(div);
 }
 }
+
 function sessionOverview(state,rows=[]){
 const target=el('nhSessionOverview');if(!target)return;target.replaceChildren();
-const text=(tag,str,cls)=>{const e=document.createElement(tag);e.textContent=str;if(cls)e.className=cls;return e};
-if(state!=='ready'){target.append(text('p',state==='loading'?'Loading schedules…':'Schedules unavailable. Reopen Sessions to retry.','nh-empty'));return}
-const activeCount=rows.filter(r=>r.is_active).length;
-target.append(text('p',activeCount+' active schedules · '+(rows.length-activeCount)+' inactive'));
-const filter=document.createElement('select');filter.setAttribute('aria-label','Filter enrollment schedules');
-for(const [value,label] of [['active','Active schedules'],['inactive','Inactive schedules'],['all','All schedules']]){const option=text('option',label);option.value=value;filter.append(option)}
-target.append(filter);
-const list=document.createElement('div');target.append(list);
-const render=()=>{
-list.replaceChildren();
-const visible=rows.filter(r=>filter.value==='all'||(filter.value==='active'?r.is_active:!r.is_active)).sort((a,b)=>String(a.start_time_slot).localeCompare(String(b.start_time_slot))||String(a.name).localeCompare(String(b.name)));
-if(!visible.length){list.append(text('p','No schedules in this view.','nh-empty'));return}
-for(const r of visible){
-const row=document.createElement('div');row.className='nh-item';
-const mark=document.createElement('span');mark.className='nh-icon';mark.innerHTML=icon('calendar');
-const details=document.createElement('div');
-details.append(text('strong',r.name||'Schedule #'+r.id),text('small',r.scheduled_days.join(', ')+' · '+r.start_time_slot+'–'+r.end_time_slot),text('small',(r.is_active?'Active':'Inactive')+' · '+(r.display?'Shown on calendar':'Not shown on calendar')+(r.description?' · '+r.description:'')));
-const counts=document.createElement('div');counts.append(text('strong',String(r.enrolled_students)+' enrolled'),text('small','Configured max: '+(r.max_students??'—')));
-row.append(mark,details,counts);list.append(row);
+const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+if(state!=='ready'){target.append(node('p',state==='loading'?'Loading classes…':'Classes unavailable. Reopen Sessions to retry.','nh-empty'));return}
+const model=buildDisplayedClasses(rows);
+const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:1});
+const stats=node('div','','nh-attendance-summary nh-session-stats');
+for(const [label,value]of [['Displayed classes',String(model.groups.length)],['Active classes',String(model.active.length)],['Assigned students',String(model.mapped)],['Weekly occupancy',model.rate===null?'—':fmt.format(model.rate)+'%']]){const box=node('div');box.append(node('small',label),node('strong',value));stats.append(box)}target.append(stats);
+if(model.unmapped>0)target.append(node('p',model.unmapped+' enrolled student(s) are on an inactive displayed class or cannot be mapped to an active displayed class.','nh-student-warning'));
+if(model.rate===null&&model.active.length)target.append(node('p','Weekly occupancy unavailable: check class days, capacity or overlapping displayed schedules.','nh-empty'));
+const list=node('div','','nh-displayed-classes');target.append(list);
+if(!model.groups.length){list.append(node('p','No displayed classes configured.','nh-empty'));return}
+const ordered=model.groups.slice().sort((a,b)=>weekdays.indexOf(a.days[0])-weekdays.indexOf(b.days[0])||a.session.start_time_slot.localeCompare(b.session.start_time_slot)||a.session.id-b.session.id);
+for(const g of ordered){
+ const r=g.session,details=node('details','','nh-displayed-class'),summary=node('summary','','nh-displayed-class-row'),title=node('div','','nh-displayed-class-title');
+ title.append(node('strong',g.days.map(d=>d.slice(0,3)).join(', ')+' · '+r.start_time_slot+'–'+r.end_time_slot),node('small',r.name||'Class #'+r.id));
+ if(!r.is_active)title.append(node('small','Inactive','nh-attendance-muted'));
+ const total=node('div','','nh-displayed-class-total');total.append(node('strong',g.enrolled+' enrolled'),node('small',g.full+' full · '+g.partial+' partial'+(g.unknownDays?' · '+g.unknownDays+' unknown days':'')));
+ const daily=node('div','','nh-displayed-class-days');
+ for(const day of g.days){const n=g.dayCounts[day]||0,max=r.max_students,valid=Number.isInteger(max)&&max>0;const box=node('div','','nh-displayed-day'+(valid&&n>max?' over':''));box.append(node('small',day.slice(0,3)),node('strong',n+' / '+(valid?max:'—')));daily.append(box)}
+ summary.append(title,total,daily,node('span','›','nh-curriculum-chevron'));details.append(summary);
+ const body=node('div','','nh-curriculum-detail');body.append(node('h3','Enrollment patterns'));
+ if(!g.patterns.length)body.append(node('p','No active students enrolled.','nh-empty'));
+ for(const pattern of g.patterns.slice().sort((a,b)=>b.days.length-a.days.length)){const line=node('div','','nh-enrollment-pattern');line.append(node('span',pattern.days.map(d=>d.slice(0,3)).join(', ')||'Days unknown'),node('span',pattern.count+' student'+(pattern.count===1?'':'s')+(!pattern.session.is_active?' · inactive enrollment option':'')));body.append(line)}
+ details.append(body);details.addEventListener('toggle',()=>{if(details.open)track('physical_class_opened')});list.append(details);
 }
-};filter.addEventListener('change',()=>{track('session_filter_changed',{filter:filter.value});render()});render();
+if(model.unmatched.length){const box=node('details','','nh-curriculum-record');box.append(node('summary','Unmapped enrollment options ('+model.unmatched.length+')'));for(const item of model.unmatched){const r=item.session;box.append(node('p',(r.name||'Schedule #'+r.id)+' · '+r.start_time_slot+'–'+r.end_time_slot+' · '+r.enrolled_students+' enrolled · '+item.reason))}box.addEventListener('toggle',()=>{if(box.open)track('unmapped_schedules_opened')});list.append(box)}
+}
+function dashboardOccupancy(state,rows=[],expectedStudents=null){
+const value=el('nhMetric-occupancy'),note=el('nhMetricNote-occupancy'),studentNote=el('nhMetricNote-students');
+if(state!=='ready'){value.textContent='—';note.textContent=state==='loading'?'Loading class schedules…':'Class occupancy unavailable';return}
+const m=buildDisplayedClasses(rows);
+value.textContent=m.rate===null?'—':new Intl.NumberFormat('en-PH',{maximumFractionDigits:1}).format(m.rate)+'%';
+note.textContent=m.rate===null?'Check displayed class configuration':m.booked+' / '+m.capacity+' scheduled places per week';
+if(Number.isInteger(expectedStudents)){
+ const outside=expectedStudents-m.mapped;
+ studentNote.textContent=outside>0?outside+' not mapped to active classes':outside<0?'Enrollment counts need review':'Active enrollment';
+ if(m.rate!==null&&outside!==0)note.textContent+=' · mapped only';
+}
 }
 function renderWorkspace(page,t){
 if(page==='more'){
@@ -111,7 +127,7 @@ if(page==='school'&&selected==='Students')content=card('Student directory','<div
 else if(page==='school'&&selected==='Families')content=card('Family directory','<div id="nhFamilyDirectory" aria-live="polite">Loading families…</div>');
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
-else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Enrollment schedules','<p>Schedules are managed by Head Office. Overlapping schedules may share a class; configured limits are not confirmed availability.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
+else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Class enrollment','<p>Daily enrollment includes full- and part-week plans. Schedules are managed by Head Office.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
 else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
@@ -130,7 +146,7 @@ if(!['dashboard','roster','calendar','messages'].includes(page)){renderWorkspace
 return '';
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-nh-page],[data-nh-signout]');if(!b||!root.contains(b))return;if(b.hasAttribute('data-nh-signout')){signOut();return}openPage(b.dataset.nhPage,b.dataset.nhTab||'',b.dataset.nhKind||'',b.dataset.nhFolder||'')});
-return {select,context,dashboardRequests,dashboardMetrics,sessionOverview,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle');placeholder.replaceChildren()}};
+return {select,context,dashboardRequests,dashboardMetrics,sessionOverview,dashboardOccupancy,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle');placeholder.replaceChildren()}};
 }
 
 /* Monthly attendance report: one row per recorded class, never inferred absences. */
@@ -246,4 +262,40 @@ details.append(body);details.addEventListener('toggle',()=>{if(details.open)trac
 }
 }
 select.addEventListener('change',()=>{track('curriculum_filter_changed',{filter:select.value==='all'?'all_schedules':'single_schedule'});render()});render();
+}
+
+/* Displayed records define physical classes; other records are enrollment patterns. */
+const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const sessionDays=r=>[...new Set((r.scheduled_days||[]).map(v=>weekdays.find(d=>d.toLowerCase()===String(v).trim().toLowerCase())).filter(Boolean))].sort((a,b)=>weekdays.indexOf(a)-weekdays.indexOf(b));
+export function buildDisplayedClasses(rows){
+const displayed=rows.filter(r=>r.display===true);
+const groups=displayed.map(r=>({session:r,days:sessionDays(r),patterns:[],enrolled:0,dayCounts:{},full:0,partial:0,unknownDays:0}));
+const byId=new Map(groups.map(g=>[g.session.id,g]));
+const unmatched=[];
+for(const r of rows){
+ if(!r.enrolled_students)continue;
+ const days=sessionDays(r);
+ let matches=r.display===true?[byId.get(r.id)]:groups.filter(g=>g.session.is_active===true&&g.session.start_time_slot===r.start_time_slot&&g.session.end_time_slot===r.end_time_slot&&days.length>0&&days.every(d=>g.days.includes(d)));
+ if(matches.length!==1||!matches[0]){unmatched.push({session:r,reason:matches.length>1?'Multiple matching classes':'No matching class'});continue}
+ const g=matches[0],n=r.enrolled_students;
+ g.patterns.push({session:r,days,count:n});g.enrolled+=n;
+ if(!days.length){g.unknownDays+=n;continue}
+ if(days.length===g.days.length)g.full+=n;else g.partial+=n;
+ for(const d of days)g.dayCounts[d]=(g.dayCounts[d]||0)+n;
+}
+const active=groups.filter(g=>g.session.is_active===true);
+const mapped=active.reduce((n,g)=>n+g.enrolled,0);
+const total=rows.reduce((n,r)=>n+r.enrolled_students,0);
+let capacity=0,booked=0,valid=active.length>0;const usedSlots=new Set();
+for(const g of active){
+ const max=g.session.max_students;
+ if(!Number.isInteger(max)||max<1||!g.days.length||g.unknownDays||!g.session.start_time_slot||!g.session.end_time_slot)valid=false;
+ for(const d of g.days){
+  const key=d+'|'+g.session.start_time_slot+'|'+g.session.end_time_slot;
+  if(usedSlots.has(key))valid=false;usedSlots.add(key);
+  if(Number.isInteger(max)&&max>0)capacity+=max;
+  booked+=g.dayCounts[d]||0;
+ }
+}
+return {groups,active,mapped,total,unmatched,unmapped:total-mapped,capacity,booked,rate:valid&&capacity>0?100*booked/capacity:null};
 }
