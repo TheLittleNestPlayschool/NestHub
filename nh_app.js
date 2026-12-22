@@ -1,6 +1,6 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
 import {createNestHubShell} from './nh_shell.js?v=7';
-import {validStudentList,renderStudentDirectory} from './nh_students.js?v=1';
+import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
@@ -67,7 +67,16 @@ try{
 const res=await fetch(STUDENT_LIST_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
 const data=await res.json().catch(()=>null);
 if(!res.ok||!validStudentList(data))throw new Error('Invalid student directory response');
-if(current()){usageEvent('report_loaded',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'ready',data,usageEvent)}
+if(current()){usageEvent('report_loaded',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'ready',data,usageEvent,async(id,signal)=>{
+try{
+const url=new URL('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_student_detail');url.searchParams.set('student_id',String(id));
+const res=await fetch(url.toString(),{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal});
+const detail=await res.json().catch(()=>null);
+if(!current()||signal.aborted)throw new Error('Profile closed');
+if(!res.ok||!validStudentDetail(detail,id))throw new Error('Invalid profile response');
+usageEvent('report_loaded',{operation:'student_detail'});return detail;
+}catch(error){if(current()&&!signal.aborted)usageEvent('api_failed',{operation:'student_detail'});throw error}
+})}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'error');console.warn('NestHub students unavailable')}}
 }
 let sessionOverviewRequest=0;
