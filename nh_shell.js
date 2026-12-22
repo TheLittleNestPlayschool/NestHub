@@ -134,6 +134,7 @@ else if(page==='learning'&&selected==='Development')content=card('Development & 
 else if(page==='learning'&&selected==='Classroom experiences')content=card('Classroom experiences','<div id="nhClassroomExperiences" aria-live="polite">Loading classroom experiences…</div>');
 else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
 else if(page==='growth'&&selected==='Overview')content=card('Sales overview','<div id="nhSalesOverview" aria-live="polite">Loading sales overview…</div>');
+else if(page==='growth'&&selected==='Pipeline')content=card('Sales pipeline','<div id="nhSalesPipeline" aria-live="polite">Loading pipeline…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
 else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
