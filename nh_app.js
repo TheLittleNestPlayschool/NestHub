@@ -151,7 +151,7 @@ $('messagesPage').classList.toggle('hidden',page!=='messages');
 if(page==='calendar')loadCalendar();
 if(page==='messages'){loadHubMessages();loadHubActionRequests()}
 $('placeholderPage').classList.toggle('hidden',primary.includes(page));
-$('moduleBackBar').classList.toggle('hidden',page==='dashboard');
+
 $('hubSignOutFooter').classList.toggle('hidden',page!=='dashboard');
 const actualTab=shell.select(page,tab);
 usageEvent('page_view',{page,tab:actualTab||tab});
@@ -172,7 +172,7 @@ $('hubText').placeholder=roster?'Paste your full week class listing here…':'Ex
 $('hubText').value=drafts[kind];$('hubSubmit').disabled=!$('hubText').value.trim();
 }
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.selectKind)showKind(b.dataset.selectKind);showPage(b.dataset.open)}));
-$('moduleBack').addEventListener('click',()=>showPage('dashboard'));
+
 document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>showKind(b.dataset.kind)));
 $('hubText').addEventListener('input',()=>{drafts[kind]=$('hubText').value;$('hubSubmit').disabled=!drafts[kind].trim()});
 function showSubmitPopup(title,text,icon,showOk){$('hubSubmissionPopup').classList.remove('hidden');$('hubPopupTitle').textContent=title;$('hubPopupText').textContent=text;$('hubPopupIcon').textContent=icon;$('hubPopupOk').hidden=!showOk}
