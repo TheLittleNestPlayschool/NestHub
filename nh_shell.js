@@ -112,6 +112,7 @@ else if(page==='school'&&selected==='Families')content=card('Family directory','
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Enrollment schedules','<p>Schedules are managed by Head Office. Overlapping schedules may share a class; configured limits are not confirmed availability.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
+else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
 else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
@@ -187,4 +188,62 @@ body.append(row)}table.append(body);scroll.append(table);
 }
 schedule.addEventListener('change',()=>{track('attendance_filter_changed',{filter:schedule.value==='all'?'all_schedules':'single_schedule'});render()});
 status.addEventListener('change',()=>{track('attendance_filter_changed',{filter:'records_'+status.value});render()});render();
+}
+
+/* Curriculum delivery based on recorded class attendance, grouped by lesson ID. */
+export function validCurriculumOverview(d){
+return Number.isInteger(d?.franchise_id)&&d.franchise_id>0&&attendanceDate(d.month_start)&&attendanceDate(d.report_date)&&Array.isArray(d.sessions)&&d.sessions.every(s=>s&&Number.isInteger(s.id))&&Array.isArray(d.curriculum)&&d.curriculum.every(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.session_id)&&attendanceDate(r.attendance_date)&&(r.total_hours===null||(typeof r.total_hours==='number'&&Number.isFinite(r.total_hours)&&r.total_hours>=0))&&(r.curriculum===null||(Number.isInteger(r.curriculum?.id)&&Number.isInteger(r.curriculum.session_num))));
+}
+export function groupCurriculum(rows){
+const groups=new Map();
+for(const row of rows){
+ const key=row.curriculum?'lesson:'+row.curriculum.id:'missing:'+String(row.session_details_id??'none');
+ if(!groups.has(key))groups.set(key,{lesson:row.curriculum,rows:[],hours:0,missingHours:0,dates:new Set()});
+ const g=groups.get(key);g.rows.push(row);g.dates.add(row.attendance_date);
+ if(typeof row.total_hours==='number')g.hours+=row.total_hours;else g.missingHours++;
+}
+return [...groups.values()].map(g=>({...g,dates:[...g.dates].sort(),rows:g.rows.slice().sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)||a.session_id-b.session_id)})).sort((a,b)=>b.dates.at(-1).localeCompare(a.dates.at(-1))||(b.lesson?.session_num??0)-(a.lesson?.session_num??0));
+}
+export function renderCurriculumOverview(target,state,data,track=()=>{}){
+if(!target)return;target.replaceChildren();
+const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+if(state!=='ready'){target.append(node('p',state==='loading'?'Loading curriculum…':'Curriculum unavailable. Reopen Curriculum to retry.','nh-empty'));return}
+const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
+const day=(v,year=false)=>new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',...(year?{year:'numeric'}:{}),timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
+const clean=v=>typeof v==='string'?v.trim():'';
+const sessions=new Map(data.sessions.map(s=>[s.id,s]));
+const scheduleLabel=id=>{const s=sessions.get(id);return Array.isArray(s?.scheduled_days)&&s.scheduled_days.length?s.scheduled_days.map(d=>String(d).slice(0,3)).join(', ')+' · '+(s.start_time_slot||'—')+'–'+(s.end_time_slot||'—'):clean(s?.name)||'Schedule #'+id};
+target.append(node('p',day(data.month_start,true)+' – '+day(data.report_date,true),'nh-student-summary'));
+const filters=node('div','','nh-student-filters nh-attendance-filters');
+const label=node('label','','nh-student-filter'),select=node('select');label.append(node('span','Schedule'),select);filters.append(label);target.append(filters);
+const ids=[...new Set(data.curriculum.map(r=>r.session_id))].sort((a,b)=>scheduleLabel(a).localeCompare(scheduleLabel(b)));
+for(const [v,title]of [['all','All recorded schedules'],...ids.map(id=>[String(id),scheduleLabel(id)])]){const opt=node('option',title);opt.value=v;select.append(opt)}
+const stats=node('div','','nh-attendance-summary nh-curriculum-stats');target.append(stats);const list=node('div','','nh-curriculum-list');target.append(list);
+function render(){
+const rows=data.curriculum.filter(r=>select.value==='all'||String(r.session_id)===select.value);
+const groups=groupCurriculum(rows),known=groups.filter(g=>g.lesson),hours=groups.reduce((n,g)=>n+g.hours,0),missing=groups.reduce((n,g)=>n+g.missingHours,0),unknown=rows.filter(r=>!r.curriculum).length;
+stats.replaceChildren();list.replaceChildren();
+for(const [title,value]of [['Curriculum sessions',fmt.format(known.length)],['Class records',fmt.format(rows.length)],['Recorded student-hours',fmt.format(hours)+(missing?' (partial)':'')]]){const box=node('div');box.append(node('small',title),node('strong',value));stats.append(box)}
+if(unknown)list.append(node('p',unknown+' class record(s) have no linked curriculum details.','nh-student-warning'));
+if(!groups.length){list.append(node('p','No curriculum class records in this view.','nh-empty'));return}
+for(const g of groups){
+const lesson=g.lesson,details=node('details','','nh-curriculum-record'),summary=node('summary','','nh-curriculum-row');
+const title=node('div','','nh-curriculum-title');title.append(node('strong',lesson?'Session '+lesson.session_num:'Unlinked curriculum'),node('small',lesson?(clean(lesson.session_theme)||clean(lesson.lesson_1_title)||'Curriculum lesson'):'Curriculum details unavailable'));
+const date=g.dates.length===1?day(g.dates[0]):day(g.dates[0])+' – '+day(g.dates.at(-1));
+summary.append(title,node('span',date,'nh-curriculum-date'),node('span',g.rows.length+' class'+(g.rows.length===1?'':'es'),'nh-curriculum-count'),node('span',fmt.format(g.hours)+' h'+(g.missingHours?' (partial)':''),'nh-curriculum-hours'),node('span','›','nh-curriculum-chevron'));
+details.append(summary);
+const body=node('div','','nh-curriculum-detail');
+if(lesson){
+const lessons=[clean(lesson.lesson_1_title),clean(lesson.lesson_2_title)].filter(Boolean);
+if(lessons.length){body.append(node('h3','Lessons'));const ul=node('ul');lessons.forEach(v=>ul.append(node('li',v)));body.append(ul)}
+const objectives=[clean(lesson.obj_text_1),clean(lesson.obj_text_2),clean(lesson.obj_text_3)].filter(Boolean);
+if(objectives.length){body.append(node('h3','Learning objectives'));const ul=node('ul');objectives.forEach(v=>ul.append(node('li',v)));body.append(ul)}
+for(const [title,value] of [['Session description',lesson.session_description],['Manners',lesson.manner_topic],['Physical activity',lesson.physical_activity]])if(clean(value))body.append(node('h3',title),node('p',clean(value)));
+}
+body.append(node('h3','Recorded classes'));
+for(const r of g.rows){const row=node('div','','nh-curriculum-class');row.append(node('span',day(r.attendance_date)),node('span',scheduleLabel(r.session_id)),node('span',r.total_hours===null?'—':fmt.format(r.total_hours)+' h'));body.append(row)}
+details.append(body);details.addEventListener('toggle',()=>{if(details.open)track('curriculum_session_opened')});list.append(details);
+}
+}
+select.addEventListener('change',()=>{track('curriculum_filter_changed',{filter:select.value==='all'?'all_schedules':'single_schedule'});render()});render();
 }
