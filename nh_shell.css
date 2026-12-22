@@ -174,3 +174,22 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-family-last{grid-column:2;grid-row:3;font-size:11px;color:#697970;text-align:right}
 .nh-family-row .nh-student-action{grid-column:3;grid-row:1 / 4;align-self:center}
 }
+
+/* Compact teacher records, matching the student and family directories. */
+@media(min-width:1051px){
+.nh-teacher-head,.nh-teacher-row{grid-template-columns:minmax(140px,1.5fr) 102px 88px 75px 104px 72px 52px;gap:7px}
+}
+@media(max-width:1050px){
+.nh-teacher-row{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px}
+.nh-teacher-name{grid-column:1 / 3;grid-row:1}
+.nh-teacher-status{grid-column:3;grid-row:1}
+.nh-teacher-start{grid-column:1;grid-row:2;font-size:11px;color:#697970}
+.nh-teacher-start:before{content:"Started "}
+.nh-teacher-sessions{grid-column:2;grid-row:2;font-size:11px;color:#697970}
+.nh-teacher-sessions:after{content:" sessions"}
+.nh-teacher-duration{grid-column:1;grid-row:3;font-size:11px;color:#697970}
+.nh-teacher-duration:before{content:"Active "}
+.nh-teacher-last{grid-column:2;grid-row:3;font-size:11px;color:#697970}
+.nh-teacher-last:before{content:"Last "}
+.nh-teacher-row .nh-student-action{grid-column:3;grid-row:2 / 4;align-self:center}
+}
