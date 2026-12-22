@@ -193,3 +193,30 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-teacher-last:before{content:"Last "}
 .nh-teacher-row .nh-student-action{grid-column:3;grid-row:2 / 4;align-self:center}
 }
+
+/* Monthly attendance, compact desktop table and mobile class rows. */
+.nh-attendance-filters{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:760px}
+.nh-attendance-filters .nh-student-filter{grid-column:auto}
+.nh-attendance-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.nh-attendance-summary>div{padding:7px 9px;background:#f4f6f3;border-radius:6px;min-width:0}
+.nh-attendance-summary small{display:block;font-size:11px;color:#53645a}
+.nh-attendance-summary strong{display:block;font-size:19px;margin-top:3px;color:#293631;overflow-wrap:anywhere}
+.nh-attendance-scroll{overflow-x:auto}
+.nh-attendance-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
+.nh-attendance-table th{font-size:11px;color:#697970;background:#f4f6f3;padding:7px 6px;text-transform:uppercase}
+.nh-attendance-table td{padding:7px 6px;border-bottom:1px solid #edf0ed}
+.nh-attendance-table td:first-child{white-space:nowrap}
+.nh-attendance-table td:nth-child(n+3),.nh-attendance-table th:nth-child(n+3){text-align:right;white-space:nowrap}
+.nh-attendance-muted{display:block;color:#956723;font-size:11px}
+@media(max-width:1050px){.nh-attendance-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:767px){
+.nh-attendance-table,.nh-attendance-table tbody{display:block}
+.nh-attendance-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.nh-attendance-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px;border:1px solid #e0e6e0;border-radius:7px;margin-bottom:5px}
+.nh-attendance-table td{border:0;padding:0;font-size:12px}
+.nh-attendance-table td:nth-child(1){grid-column:1 / -1;color:#697970;font-size:11px}
+.nh-attendance-table td:nth-child(2){grid-column:1 / -1;font-weight:700}
+.nh-attendance-table td:nth-child(n+3){text-align:left;white-space:normal}
+.nh-attendance-table td:nth-child(n+3):before{content:attr(data-label);display:block;color:#697970;font-size:10px}
+.nh-attendance-summary strong{font-size:16px}
+}
