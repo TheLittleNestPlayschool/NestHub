@@ -109,6 +109,7 @@ const tabHtml=ts.map(v=>'<button type="button" class="nh-tab '+(v===selected?'ac
 let content;
 if(page==='school'&&selected==='Students')content=card('Student directory','<div id="nhStudentDirectory" aria-live="polite">Loading students…</div>');
 else if(page==='school'&&selected==='Families')content=card('Family directory','<div id="nhFamilyDirectory" aria-live="polite">Loading families…</div>');
+else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Enrollment schedules','<p>Schedules are managed by Head Office. Overlapping schedules may share a class; configured limits are not confirmed availability.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
