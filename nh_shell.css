@@ -87,3 +87,72 @@ body.nh-signed-in .nh-talk{padding:0}
 .nh-student-profile-fields dd{font-size:13px;margin:4px 0 0;overflow-wrap:anywhere}
 @media(max-width:1050px){.nh-student-head{display:none}.nh-student-row{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;padding:12px}.nh-student-name{grid-column:1;grid-row:1}.nh-student-age{grid-column:2;grid-row:1;text-align:right}.nh-student-state{grid-column:3;grid-row:1}.nh-student-schedule{grid-column:1 / 3;grid-row:2}.nh-student-date{grid-column:1 / 3;grid-row:3;color:#697970;font-size:11px}.nh-student-date:before{content:"Enrolled "}.nh-student-row .nh-student-action{grid-column:3;grid-row:2 / 4;align-self:center}.nh-student-row{border:1px solid #e0e6e0;border-radius:10px;margin:8px 0}}
 @media(max-width:600px){.nh-student-filters{grid-template-columns:1fr 1fr}.nh-student-filter:first-child{grid-column:1 / -1}.nh-student-row{padding:10px;grid-template-columns:minmax(0,1fr) auto auto}.nh-student-state{font-size:10px;padding:4px 6px}}
+
+/* Compact workspace density: keep desktop rows aligned and reserve touch space on phones. */
+#moduleBackBar{display:none!important}
+body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 18px 22px}
+#nhHeader{min-height:48px;margin-bottom:10px}
+.nh-work-title{margin-bottom:9px;gap:8px}
+.nh-work-title h1{font-size:24px;line-height:1.15;margin:0}
+.nh-work-title p{font-size:12px;margin-top:3px}
+.nh-tabs{gap:5px;margin:0 0 9px}
+.nh-tab{padding:7px 10px;border-radius:7px;font-size:12px}
+.nh-shell-card,.nh-summary-card{padding:12px;border-radius:10px}
+.nh-shell-card h2{font-size:16px;line-height:1.25}
+.nh-card-heading{margin-bottom:7px}
+.nh-shell-card p{margin:4px 0;line-height:1.35}
+.nh-shell-card .nh-empty{padding:6px 0}
+.nh-shell-grid,.nh-summary-grid{gap:9px;margin-bottom:9px}
+.nh-summary-card{gap:5px}
+.nh-summary-card strong{font-size:25px}
+.nh-summary-card .nh-icon,.nh-item .nh-icon{width:29px;height:29px;border-radius:7px}
+.nh-item{gap:8px;padding:6px 0}
+.nh-item small{margin-top:2px}
+.nh-student-filters{gap:8px;margin:8px 0}
+.nh-student-filter{margin:0;gap:3px;font-size:11px}
+.nh-student-filter input,.nh-student-filter select{padding:6px 9px;min-height:33px;font-size:13px;border-radius:6px}
+.nh-student-result-count{margin:4px 0!important;font-size:12px}
+.nh-student-head{padding:6px 7px;border-radius:5px}
+.nh-student-row{padding:5px 7px;line-height:1.3}
+.nh-student-state{padding:3px 6px}
+.nh-student-action{padding:4px 9px;border-radius:5px;min-height:25px}
+.nh-student-profile{padding:10px;margin:8px 0}
+.nh-student-profile-top{margin-bottom:7px}
+.nh-student-profile-fields{gap:7px 12px;margin:8px 0 0}
+.nh-student-profile-fields dd{margin-top:2px}
+.nh-student-warning{padding:6px 9px!important}
+@media(min-width:1024px){
+#nhSidebar{width:210px;padding:14px 10px}
+body.nh-signed-in .main:has(#homeView:not(.hidden)){margin-left:210px}
+.nh-brand{gap:8px;font-size:20px;padding:0 4px 12px}
+.nh-brand img{width:45px;max-height:36px}
+.nh-brand small{margin-top:2px}
+.nh-branch{padding:7px;margin-bottom:12px;gap:8px}
+.nh-branch .nh-avatar{width:32px;height:32px}
+#nhDesktopNav{gap:2px}
+.nh-nav-btn{padding:8px 8px;gap:9px;min-height:35px}
+.nh-sidebar-exit{padding-top:12px}
+}
+@media(min-width:1051px){
+.nh-student-head,.nh-student-row{grid-template-columns:minmax(175px,1.25fr) 68px minmax(168px,1fr) 102px 72px 52px;gap:7px}
+.nh-student-row{min-height:34px}
+.nh-student-row .nh-student-action{justify-self:end}
+.nh-student-name strong,.nh-student-name small{display:inline}
+.nh-student-name small{margin:0 0 0 6px}
+.nh-student-schedule small{margin-top:1px}
+}
+@media(min-width:768px) and (max-width:1050px){
+.nh-student-row{margin:4px 0;padding:7px 9px;gap:3px 8px}
+}
+@media(max-width:767px){
+body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
+#nhHeader{min-height:52px;margin-bottom:8px}
+.nh-work-title h1{font-size:22px}
+.nh-tab{min-height:36px;padding:7px 9px}
+.nh-shell-card,.nh-summary-card{padding:10px}
+.nh-student-filter input,.nh-student-filter select{min-height:40px}
+.nh-student-row{margin:4px 0;padding:7px 8px;gap:3px 8px}
+.nh-student-row .nh-student-action{min-height:40px;min-width:46px}
+.nh-student-profile .nh-student-action{min-height:36px}
+.nh-student-more{min-height:40px}
+}
