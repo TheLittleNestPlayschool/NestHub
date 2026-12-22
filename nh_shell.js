@@ -32,7 +32,7 @@ const heading=(title,desc='')=>'<div class="nh-work-title"><div><h1>'+title+'</h
 const calendarItems=()=>item('calendar','View calendar','Session availability, trials and makeups','Open','calendar')+item('task','Calendar update','Report a schedule change','Open','roster','update')+item('task','Weekly roster','Submit your class listing','Open','roster','roster');
 const requests=()=>item('inbox','Free trials & visits','Scheduled appointments and feedback','Open','messages','','trials')+item('task','Action required','Requests from Head Office','Open','messages','','actions');
 const btn=(p,label,k,active,extra='')=>'<button type="button" class="nh-nav-btn '+(active?'active':'')+'" '+go(p)+' '+extra+' title="'+label+'" aria-label="'+label+'" '+(active?'aria-current="page"':'')+'>'+icon(k)+'<span>'+label+'</span></button>';
-export function createNestHubShell({openPage,signOut}){
+export function createNestHubShell({openPage,signOut,track=()=>{}}){
 let active='dashboard',selected='',person='',branch='';
 const root=el('homeView'),dash=el('dashboardPage'),placeholder=el('nhWorkspace');
 el('nhSidebar').innerHTML='<div class="nh-brand"><img src="https://thelittlenestplayschool.github.io/TheLittleNest/mainlogo1.png" alt="The Little Nest Playschool"><span>NestHub<small>Franchise management</small></span></div><div class="nh-branch"><span class="nh-avatar" id="nhBranchInitials">LN</span><div><strong id="nhBranch">My playschool</strong><small id="nhOwner"></small></div></div><nav id="nhDesktopNav" aria-label="Main navigation"></nav><div class="nh-sidebar-exit"><button type="button" data-nh-signout>Sign out</button></div>';
@@ -98,7 +98,7 @@ details.append(text('strong',r.name||'Schedule #'+r.id),text('small',r.scheduled
 const counts=document.createElement('div');counts.append(text('strong',String(r.enrolled_students)+' enrolled'),text('small','Configured max: '+(r.max_students??'—')));
 row.append(mark,details,counts);list.append(row);
 }
-};filter.addEventListener('change',render);render();
+};filter.addEventListener('change',()=>{track('session_filter_changed',{filter:filter.value});render()});render();
 }
 function renderWorkspace(page,t){
 if(page==='more'){
@@ -121,7 +121,8 @@ el('nhDesktopNav').innerHTML=nav.map(n=>btn(n[0],n[1],n[2],group===n[0],n[0]==='
 el('nhMobileNav').innerHTML=[['dashboard','Home','overview'],['school','School','school'],['growth','Growth','growth'],['messages','Inbox','inbox'],['more','More','more']].map(n=>btn(n[0],n[1],n[2],group===n[0]||(n[0]==='more'&&['learning','parents','collections','franchise'].includes(group)),n[0]==='messages'?'data-nh-folder="conversations"':'')).join('');
 el('nhBreadcrumb').textContent='NestHub / '+(nav.find(n=>n[0]===group)?.[1]||'More');
 el('nhDate').textContent=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
-if(!['dashboard','roster','calendar','messages'].includes(page))renderWorkspace(page,t);
+if(!['dashboard','roster','calendar','messages'].includes(page)){renderWorkspace(page,t);return page==='more'?'':selected}
+return '';
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-nh-page],[data-nh-signout]');if(!b||!root.contains(b))return;if(b.hasAttribute('data-nh-signout')){signOut();return}openPage(b.dataset.nhPage,b.dataset.nhTab||'',b.dataset.nhKind||'',b.dataset.nhFolder||'')});
 return {select,context,dashboardRequests,dashboardMetrics,sessionOverview,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle');placeholder.replaceChildren()}};
