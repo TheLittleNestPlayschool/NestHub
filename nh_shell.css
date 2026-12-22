@@ -59,3 +59,31 @@ body.nh-signed-in .nh-talk{padding:0}
 @media(max-width:1150px){body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 22px 32px}.nh-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:768px) and (max-width:1023px){#nhSidebar{width:74px;align-items:center;padding:18px 8px}.nh-brand{padding:0 0 22px}.nh-brand img{width:45px}.nh-brand>span,.nh-branch,.nh-nav-btn span,.nh-sidebar-exit{display:none}#nhDesktopNav{width:100%}.nh-nav-btn{justify-content:center;padding:14px}.nh-shell-grid{grid-template-columns:1fr 1fr}body.nh-signed-in .main:has(#homeView:not(.hidden)){margin-left:74px}}
 @media(max-width:767px){#nhSidebar,#nhBreadcrumb{display:none}body.nh-signed-in .main:has(#homeView:not(.hidden)){margin:0;padding:0 15px 94px}#nhHeader{min-height:62px;margin-bottom:15px}.nh-mobile-brand{display:block;font-size:21px;font-weight:800;color:#37664a}.nh-work-title{align-items:start;margin-bottom:16px}.nh-work-title h1{font-size:25px}.nh-date{font-size:10px}.nh-shell-grid{grid-template-columns:1fr;gap:10px;margin-bottom:12px}.nh-summary-grid{gap:10px;margin-bottom:12px}.nh-summary-card,.nh-shell-card{padding:14px;border-radius:12px}.nh-summary-card strong{font-size:25px}.nh-tab{padding:8px 10px;font-size:12px}.nh-menu-grid{grid-template-columns:1fr}#nhMobileNav{display:flex;position:fixed;inset:auto 0 0;background:white;border-top:1px solid #e0e6e0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40;justify-content:space-around}#nhMobileNav .nh-nav-btn{flex:1;flex-direction:column;gap:4px;font-size:10px;justify-content:center;padding:7px 2px;text-align:center}#nhMobileNav .nh-nav-btn svg{width:21px;height:21px}.nh-header-actions{gap:8px}}
+
+/* Read-only student directory */
+.nh-student-summary{font-weight:650}
+.nh-shell-card .nh-student-warning{padding:9px 12px;background:#fbefd9;color:#835b22;border-radius:8px}
+.nh-student-filters{display:grid;grid-template-columns:minmax(140px,1.3fr) minmax(110px,.6fr) minmax(150px,1fr);gap:10px;margin:16px 0}
+.nh-student-filter{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:#53645a;min-width:0}
+.nh-student-filter input,.nh-student-filter select{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid #dce5dc;background:#fff;color:#293631;font-size:13px;box-sizing:border-box}
+.nh-student-result-count{font-size:12px}
+.nh-student-head,.nh-student-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(60px,.5fr) minmax(130px,1.3fr) minmax(92px,.8fr) minmax(70px,.65fr) auto;gap:10px;align-items:center}
+.nh-student-head{font-size:11px;text-transform:uppercase;font-weight:700;color:#697970;background:#f4f6f3;padding:10px 8px;border-radius:7px}
+.nh-student-row{font-size:13px;border-bottom:1px solid #edf0ed;padding:13px 8px;overflow-wrap:anywhere}
+.nh-student-name strong,.nh-student-name small,.nh-student-schedule small{display:block}
+.nh-student-name small,.nh-student-schedule small{color:#697970;font-size:11px;margin-top:4px}
+.nh-student-invalid,.nh-student-invalid small{color:#a3651c}
+.nh-student-state{justify-self:start;border-radius:20px;padding:4px 8px;background:#eceeeb;color:#626b64;font-size:11px;white-space:nowrap}
+.nh-student-state.active{background:#e6efe6;color:#37664a}
+.nh-student-action{border:1px solid #d9e5d9;background:#fff;color:#37664a;border-radius:7px;font-weight:650;font-size:12px;padding:7px 10px;cursor:pointer}
+.nh-student-action:hover{background:#e6efe6}
+.nh-student-more{margin-top:12px;width:100%}
+.nh-student-profile{border:1px solid #d9e5d9;background:#f7faf6;border-radius:10px;padding:15px;margin:12px 0}
+.nh-student-profile[hidden]{display:none}
+.nh-student-profile-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nh-student-profile-top h3{font-size:16px;color:#293631;margin:0;overflow-wrap:anywhere}
+.nh-student-profile-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0 0}
+.nh-student-profile-fields dt{font-size:11px;color:#697970}
+.nh-student-profile-fields dd{font-size:13px;margin:4px 0 0;overflow-wrap:anywhere}
+@media(max-width:1050px){.nh-student-head{display:none}.nh-student-row{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;padding:12px}.nh-student-name{grid-column:1;grid-row:1}.nh-student-age{grid-column:2;grid-row:1;text-align:right}.nh-student-state{grid-column:3;grid-row:1}.nh-student-schedule{grid-column:1 / 3;grid-row:2}.nh-student-date{grid-column:1 / 3;grid-row:3;color:#697970;font-size:11px}.nh-student-date:before{content:"Enrolled "}.nh-student-row .nh-student-action{grid-column:3;grid-row:2 / 4;align-self:center}.nh-student-row{border:1px solid #e0e6e0;border-radius:10px;margin:8px 0}}
+@media(max-width:600px){.nh-student-filters{grid-template-columns:1fr 1fr}.nh-student-filter:first-child{grid-column:1 / -1}.nh-student-row{padding:10px;grid-template-columns:minmax(0,1fr) auto auto}.nh-student-state{font-size:10px;padding:4px 6px}}
