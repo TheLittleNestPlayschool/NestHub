@@ -174,28 +174,33 @@ const sessions=new Map(data.sessions.map(s=>[s.id,s]));
 const name=id=>{const s=sessions.get(id);return s?.name||'Schedule #'+id};
 const compactName=id=>{const s=sessions.get(id);return Array.isArray(s?.scheduled_days)&&s.scheduled_days.length?s.scheduled_days.map(d=>String(d).slice(0,3)).join(', ')+' · '+(s.start_time_slot||'—')+'–'+(s.end_time_slot||'—'):name(id)};
 const rows=data.attendance.slice().sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)||String(sessions.get(a.session_id)?.start_time_slot||'').localeCompare(String(sessions.get(b.session_id)?.start_time_slot||''))||a.id-b.id);
-target.append(node('p',day(data.month_start)+' – '+day(data.report_date),'nh-student-summary'));
-const filters=node('div','','nh-student-filters nh-attendance-filters');target.append(filters);
+const period=node('p',day(data.month_start)+' – '+day(data.report_date),'nh-student-summary');target.append(period);
+const filters=node('div','','nh-student-filters nh-attendance-filters nh-attendance-date-filters');target.append(filters);
 function filter(label,options){const wrap=node('label','','nh-student-filter'),select=node('select');wrap.append(node('span',label),select);for(const [v,t]of options){const o=node('option',t);o.value=v;select.append(o)}filters.append(wrap);return select}
+const dateWrap=node('label','','nh-student-filter nh-attendance-day-filter'),dateInput=node('input');dateInput.type='date';dateInput.min=data.month_start;dateInput.max=data.report_date;dateInput.setAttribute('aria-label','Attendance date');dateWrap.append(node('span','Date'),dateInput);filters.append(dateWrap);
+const clearDate=node('button','All dates','nh-student-action nh-attendance-clear-date');clearDate.type='button';clearDate.setAttribute('aria-label','Show all report dates');filters.append(clearDate);
 const ids=[...new Set(rows.map(r=>r.session_id))].sort((a,b)=>name(a).localeCompare(name(b)));
-const schedule=filter('Schedule',[['all','All recorded schedules'],...ids.map(id=>[String(id),name(id)])]);
+const schedule=filter('Schedule',[['all','All recorded schedules'],...ids.map(id=>[String(id),compactName(id)])]);
 const status=filter('Class records',[['all','All classes'],['recorded','With attendance records'],['unmatched','No matched records'],['absent','With absences']]);
-const summary=node('div','','nh-attendance-summary');target.append(summary);
+const summary=node('div','','nh-attendance-summary nh-attendance-metrics');target.append(summary);
 const notice=node('p','','nh-empty');target.append(notice);
 const scroll=node('div','','nh-attendance-scroll');target.append(scroll);
 function render(){
-const visible=rows.filter(r=>(schedule.value==='all'||String(r.session_id)===schedule.value)&&(status.value==='all'||(status.value==='recorded'?r.attendance_records>0:status.value==='unmatched'?r.attendance_records===0:r.attendance_statuses.some(s=>String(s).trim().toLowerCase()==='absent'))));
+const selectedDate=dateInput.value||'';
+period.textContent=selectedDate?day(selectedDate):day(data.month_start)+' – '+day(data.report_date);
+clearDate.disabled=!selectedDate;
+const visible=rows.filter(r=>(!selectedDate||r.attendance_date===selectedDate)&&(schedule.value==='all'||String(r.session_id)===schedule.value)&&(status.value==='all'||(status.value==='recorded'?r.attendance_records>0:status.value==='unmatched'?r.attendance_records===0:r.attendance_statuses.some(s=>String(s).trim().toLowerCase()==='absent'))));
 const totals=attendanceTotals(visible);
 const rate=(p,a,o)=>p+a+o>0?fmt.format(p/(p+a+o)*100)+'%':'—';
 const markHours=totals.missingHours?' (partial)':'';
 summary.replaceChildren();
-for(const [label,value]of [['Classes recorded',fmt.format(totals.classes)],['Attendance entries',fmt.format(totals.records)],['Present',fmt.format(totals.present)],['Absent',fmt.format(totals.absent)],['Present rate',rate(totals.present,totals.absent,totals.other)],['Recorded student-hours',fmt.format(totals.hours)+markHours]]){const cell=node('div');cell.append(node('small',label),node('strong',value));summary.append(cell)}
+for(const [label,value]of [['Classes',fmt.format(totals.classes)],['Entries',fmt.format(totals.records)],['Present',fmt.format(totals.present)],['Absent',fmt.format(totals.absent)],['Present rate',rate(totals.present,totals.absent,totals.other)],['Student-hours',fmt.format(totals.hours)+markHours]]){const cell=node('div');cell.append(node('small',label),node('strong',value));summary.append(cell)}
 const unknown=visible.filter(r=>r.attendance_records===0).length;
 notice.textContent=[unknown?unknown+' class record(s) have no matched student attendance.':'',totals.other?totals.other+' entries have other or missing statuses.':'','Recorded classes only; missing records are not counted as absences.'].filter(Boolean).join(' ');
 scroll.replaceChildren();
 if(!visible.length){scroll.append(node('p','No class records in this view.','nh-empty'));return}
 const table=node('table','','nh-attendance-table');table.setAttribute('aria-label','Recorded class attendance');const thead=node('thead'),head=node('tr');
-for(const label of ['Date','Schedule','Entries','Present','Absent','Other','Rate','Student-hours']){const th=node('th',label);th.scope='col';head.append(th)}thead.append(head);table.append(thead);
+for(const label of ['Date','Schedule','Entries','Present','Absent','Other','Rate','Hours']){const th=node('th',label);th.scope='col';head.append(th)}thead.append(head);table.append(thead);
 const body=node('tbody');
 for(const r of visible){const t=attendanceTotals([r]),row=node('tr');
 const values=[day(r.attendance_date),compactName(r.session_id),fmt.format(t.records),t.records?fmt.format(t.present):'—',t.records?fmt.format(t.absent):'—',t.records?fmt.format(t.other):'—',rate(t.present,t.absent,t.other),r.total_hours===null?'—':fmt.format(r.total_hours)];
@@ -204,7 +209,9 @@ values.forEach((v,i)=>{const cell=node('td',v);cell.dataset.label=labels[i];if(i
 body.append(row)}table.append(body);scroll.append(table);
 }
 schedule.addEventListener('change',()=>{track('attendance_filter_changed',{filter:schedule.value==='all'?'all_schedules':'single_schedule'});render()});
-status.addEventListener('change',()=>{track('attendance_filter_changed',{filter:'records_'+status.value});render()});render();
+status.addEventListener('change',()=>{track('attendance_filter_changed',{filter:'records_'+status.value});render()});
+dateInput.addEventListener('change',()=>{if(dateInput.value&&(!attendanceDate(dateInput.value)||dateInput.value<data.month_start||dateInput.value>data.report_date))dateInput.value='';track('attendance_filter_changed',{filter:dateInput.value?'single_date':'all_dates'});render()});
+clearDate.addEventListener('click',()=>{dateInput.value='';track('attendance_filter_changed',{filter:'all_dates'});render()});render();
 }
 
 /* Curriculum delivery based on recorded class attendance, grouped by lesson ID. */
