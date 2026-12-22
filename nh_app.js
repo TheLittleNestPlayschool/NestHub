@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences} from './nh_shell.js?v=13';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences} from './nh_shell.js?v=14';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
