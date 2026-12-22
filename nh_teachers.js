@@ -21,7 +21,10 @@ export function usageDuration(t){
 }
 const contact=v=>{const a=clean(v);return !a||/^(none|n\/a|null|not provided|0+|none@gmail\.com)$/i.test(a)?'—':a};
 const countLabel=t=>Number.isInteger(t.usage_sessions)&&t.usage_sessions>=0?String(t.usage_sessions):'—';
-export function renderTeacherDirectory(target,state,data,track=()=>{}){
+export function validTeacherDetail(d,id){
+return d?.teacher_id===id&&['attendance_records','media_records','sharable_media_records','special_moments','classroom_experiences'].every(k=>Number.isInteger(d[k])&&d[k]>=0);
+}
+export function renderTeacherDirectory(target,state,data,track=()=>{},loadDetail=null){
 if(!target)return;target.replaceChildren();
 const node=(tag,content='',cls='')=>{const e=document.createElement(tag);e.textContent=content;if(cls)e.className=cls;return e};
 if(state!=='ready'){target.append(node('p',state==='loading'?'Loading teachers…':'Teacher directory unavailable. Reopen Teachers to retry.','nh-empty'));return}
@@ -39,13 +42,25 @@ const usageFilter=select([['all','All usage'],['recorded','Usage recorded'],['no
 const count=node('p','','nh-student-result-count');count.setAttribute('aria-live','polite');target.append(count);
 const profile=node('section','','nh-student-profile');profile.hidden=true;target.append(profile);
 const list=node('div','','nh-students-list');target.append(list);
-let limit=30;
-function close(){profile.hidden=true;profile.replaceChildren()}
-function show(t){
-close();profile.hidden=false;const top=node('div','','nh-student-profile-top'),title=node('h3',teacherName(t)),button=node('button','Close','nh-student-action');title.tabIndex=-1;button.type='button';button.addEventListener('click',close);top.append(title,button);profile.append(top);
+let limit=30,profileVersion=0,profileController=null;
+function close(){profileVersion++;profileController?.abort();profileController=null;profile.hidden=true;profile.replaceChildren()}
+async function show(t){
+close();const version=profileVersion;profile.hidden=false;const top=node('div','','nh-student-profile-top'),title=node('h3',teacherName(t)),button=node('button','Close','nh-student-action');title.tabIndex=-1;button.type='button';button.addEventListener('click',close);top.append(title,button);profile.append(top);
 const dl=node('dl','','nh-student-profile-fields');
 for(const [label,value] of [['Status',status(t)],['Email',contact(t.email)],['Phone',contact(t.phone)],['Start date',dateLabel(t.start_date)],['Recorded last work date',dateLabel(t.last_day_of_work)],['Experience state',clean(t.teacher_experience_state)||'—'],['Usage sessions this month',countLabel(t)],['Active app time',usageDuration(t)],['Last recorded activity',activityLabel(t.last_activity)]]){const w=node('div');w.append(node('dt',label),node('dd',value));dl.append(w)}
 profile.append(dl);track('teacher_profile_opened');title.focus({preventScroll:true});profile.scrollIntoView({block:'nearest',behavior:'smooth'});
+if(!loadDetail)return;
+const details=node('section');details.append(node('h4','Classroom contributions','nh-family-children-title'));const loading=node('p','Loading classroom contributions…','nh-empty');details.append(loading);profile.append(details);
+const controller=new AbortController();profileController=controller;
+const current=()=>version===profileVersion&&!controller.signal.aborted&&profile.isConnected!==false;
+try{
+const d=await loadDetail(t.id,controller.signal);if(!current())return;
+loading.textContent=dateLabel(d.month_start)+' – '+dateLabel(d.report_date);
+const contributions=node('dl','','nh-student-profile-fields');const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
+for(const [label,value]of [['Student attendance records',d.attendance_records],['Media records',d.media_records],['Sharable media records',d.sharable_media_records],['Special moments',d.special_moments],['Classroom experiences',d.classroom_experiences]]){
+const group=node('div');group.append(node('dt',label),node('dd',fmt(value)));contributions.append(group)}
+details.append(contributions);details.append(node('p','Counts reflect records linked to this teacher. Media records may include the same upload linked to multiple students.','nh-empty'));
+}catch(error){if(current())loading.textContent='Classroom contribution data unavailable. Close and reopen to retry.';}
 }
 function render(){
 close();list.replaceChildren();const q=search.value.trim().toLowerCase();
