@@ -128,6 +128,7 @@ else if(page==='school'&&selected==='Families')content=card('Family directory','
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Class enrollment','<p>Daily enrollment includes full- and part-week plans. Schedules are managed by Head Office.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
+else if(page==='learning'&&selected==='Classroom experiences')content=card('Classroom experiences','<div id="nhClassroomExperiences" aria-live="polite">Loading classroom experiences…</div>');
 else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
@@ -298,4 +299,56 @@ for(const g of active){
  }
 }
 return {groups,active,mapped,total,unmatched,unmapped:total-mapped,capacity,booked,rate:valid&&capacity>0?100*booked/capacity:null};
+}
+
+/* NestGuide experiences: actual creator is user.id, joined via user.teacher_id. */
+export function validClassroomExperiences(d){
+return Number.isInteger(d?.franchise_id)&&d.franchise_id>0&&attendanceDate(d.month_start)&&attendanceDate(d.report_date)&&Array.isArray(d.teachers)&&d.teachers.every(t=>t&&Number.isInteger(t.id)&&Number.isInteger(t.user_id)&&t.user_id>0)&&Array.isArray(d.experiences)&&d.experiences.every(r=>r&&Number.isInteger(r.id)&&typeof r.ai_processed==='boolean');
+}
+export function renderClassroomExperiences(target,state,data,track=()=>{}){
+if(!target)return;target.replaceChildren();
+const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+if(state!=='ready'){target.append(node('p',state==='loading'?'Loading classroom experiences…':'Classroom experiences unavailable. Reopen to retry.','nh-empty'));return}
+const clean=v=>typeof v==='string'?v.trim():'';
+const day=v=>new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
+const localDate=v=>{if(v===null||v===''||v===0||v===undefined)return '—';const d=new Date(typeof v==='number'?v:/^\d+$/.test(String(v))?Number(v):v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(d):'—'};
+const users=new Map(data.teachers.map(t=>[t.user_id,t]));
+const name=t=>[clean(t?.first_name),clean(t?.last_name)].filter(Boolean).join(' ')||'Staff member';
+const creator=r=>users.get(r.user_id);
+const staffKey=r=>creator(r)?String(creator(r).id):'unknown';
+const scheduled=r=>attendanceDate(r.session_date);
+const dateLabel=r=>scheduled(r)?day(r.session_date):localDate(r.created_at)+' (recorded)';
+const sortDate=r=>scheduled(r)?Date.parse(r.session_date+'T00:00:00+08:00'):Number(r.created_at)||0;
+const rows=data.experiences.slice().sort((a,b)=>sortDate(b)-sortDate(a)||Number(b.created_at||0)-Number(a.created_at||0)||b.id-a.id);
+target.append(node('p',day(data.month_start)+' – '+day(data.report_date),'nh-student-summary'));
+const filters=node('div','','nh-student-filters nh-attendance-filters');target.append(filters);
+function filter(label,opts){const wrap=node('label','','nh-student-filter'),select=node('select');wrap.append(node('span',label),select);opts.forEach(([v,t])=>{const o=node('option',t);o.value=v;select.append(o)});filters.append(wrap);return select}
+const staff=new Map();for(const r of rows)if(creator(r))staff.set(staffKey(r),name(creator(r)));
+const options=[['all','All staff'],...[...staff.entries()].sort((a,b)=>a[1].localeCompare(b[1]))];if(rows.some(r=>!creator(r)))options.push(['unknown','Unlinked staff']);
+const staffFilter=filter('Recorded by',options);
+const processing=filter('AI processing',[['all','All experiences'],['processed','Processed'],['pending','Not processed']]);
+const stats=node('div','','nh-attendance-summary nh-curriculum-stats');target.append(stats);const list=node('div','','nh-experience-list');target.append(list);
+const areas=[['literacy_weight','Literacy'],['oral_lang_weight','Oral language'],['numeracy_weight','Numeracy'],['gross_motor_weight','Gross motor'],['fine_motor_weight','Fine motor'],['creative_arts_weight','Creative arts'],['personal_weight','Personal development'],['receptive_lang_weight','Receptive language'],['my_world_weight','My world']];
+const displayList=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()).join(' · '):clean(v);
+function render(){
+const visible=rows.filter(r=>(staffFilter.value==='all'||staffKey(r)===staffFilter.value)&&(processing.value==='all'||(processing.value==='processed'?r.ai_processed:!r.ai_processed)));
+const done=visible.filter(r=>r.ai_processed).length;
+stats.replaceChildren();list.replaceChildren();for(const [label,value]of [['Recorded experiences',visible.length],['AI processed',done],['Staff contributors',new Set(visible.filter(r=>creator(r)).map(staffKey)).size]]){const b=node('div');b.append(node('small',label),node('strong',String(value)));stats.append(b)}
+if(visible.some(r=>!creator(r)))list.append(node('p','Some records have no linked staff account.','nh-student-warning'));
+if(!visible.length){list.append(node('p','No classroom experiences in this view.','nh-empty'));return}
+for(const r of visible){
+const details=node('details','','nh-curriculum-record'),summary=node('summary','','nh-experience-row'),title=node('div','','nh-experience-title');
+title.append(node('strong',clean(r.experience_name)||'Classroom experience'),node('small',clean(r.experience_type)||'Type not recorded'));
+const person=creator(r),status=node('span',r.ai_processed?'Processed':'Not processed','nh-student-state '+(r.ai_processed?'active':''));
+const dev=areas.filter(([k])=>typeof r[k]==='number'&&r[k]>0).map(([,label])=>label);
+summary.append(title,node('span',dateLabel(r),'nh-experience-date'),node('span',person?name(person):'Unlinked staff','nh-experience-staff'),status,node('span','›','nh-curriculum-chevron'));details.append(summary);
+const body=node('div','','nh-curriculum-detail');
+for(const [label,value]of [['Original observation',r.experience_raw],['Learning summary',r.experience_summary],['Parent-facing description',r.parent_description],['Ask me about',r.ask_me_about],['Class context',r.class_context],['Class actions',displayList(r.class_actions)],['Observed behaviors',displayList(r.observed_class_behaviors)],['Materials',displayList(r.explicit_materials)],['Learning tags',displayList(r.learning_tags)]])if(clean(value))body.append(node('h3',label),node('p',clean(value)));
+if(r.ai_processed&&dev.length){body.append(node('h3','AI-estimated developmental exposure'),node('p',dev.join(' · ')))}else if(r.ai_processed){body.append(node('h3','AI-estimated developmental exposure'),node('p','No nonzero developmental weights recorded.'))}
+if(!scheduled(r))body.append(node('p','Date shown is the recorded date; classroom date is unavailable.','nh-empty'));
+details.append(body);details.addEventListener('toggle',()=>{if(details.open)track('classroom_experience_opened')});list.append(details)
+}
+}
+staffFilter.addEventListener('change',()=>{track('experience_filter_changed',{filter:staffFilter.value==='all'?'all_staff':staffFilter.value==='unknown'?'unlinked_staff':'single_staff'});render()});
+processing.addEventListener('change',()=>{track('experience_filter_changed',{filter:'processing_'+processing.value});render()});render();
 }
