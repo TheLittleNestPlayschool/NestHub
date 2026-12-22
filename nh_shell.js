@@ -128,6 +128,7 @@ else if(page==='school'&&selected==='Families')content=card('Family directory','
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Class enrollment','<p>Daily enrollment includes full- and part-week plans. Schedules are managed by Head Office.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
+else if(page==='parents'&&selected==='NestHome engagement')content=card('NestHome engagement','<div id="nhParentEngagement" aria-live="polite">Loading parent engagement…</div>');
 else if(page==='parents'&&selected==='Special moments')content=card('Special moments','<div id="nhMomentsOverview" aria-live="polite">Loading special moments…</div>');
 else if(page==='parents'&&selected==='Media coverage')content=card('Photos & videos','<div id="nhMediaOverview" aria-live="polite">Loading media…</div>');
 else if(page==='learning'&&selected==='Development')content=card('Development & achievements','<div id="nhDevelopmentOverview" aria-live="polite">Loading development…</div>');
