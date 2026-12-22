@@ -1,5 +1,6 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell} from './nh_shell.js?v=6';
+import {createNestHubShell} from './nh_shell.js?v=7';
+import {validStudentList,renderStudentDirectory} from './nh_students.js?v=1';
 import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
@@ -55,6 +56,20 @@ if(!res.ok)throw new Error(data.message||data.error||'Calendar request failed');
 usageEvent('report_loaded',{operation:'calendar'});calendarData=data;$('nhCalendarStatus').textContent=data.calendar_records.length?'':'Counts not yet updated for this period. Missing values are marked —.';renderCalendar();
 const scroll=$('nhCalendarScroll');if(scroll.scrollWidth>scroll.clientWidth){const todayColumn=calToday.getDay(),dayWidth=scroll.scrollWidth/7;scroll.scrollLeft=Math.max(0,(todayColumn-1)*dayWidth)}else scroll.scrollLeft=0;
 }catch(error){if(request===calendarRequest){usageEvent('api_failed',{operation:'calendar'});$('nhCalendarStatus').textContent='Unable to load calendar: '+(error?.message||'Unknown error')}}}
+let studentListRequest=0;
+const STUDENT_LIST_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_student_list';
+async function loadStudentList(){
+const token=readNestHubSession()?.token;if(!token)return;
+const seq=++studentListRequest;
+const current=()=>seq===studentListRequest&&readNestHubSession()?.token===token;
+renderStudentDirectory($('nhStudentDirectory'),'loading');
+try{
+const res=await fetch(STUDENT_LIST_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
+const data=await res.json().catch(()=>null);
+if(!res.ok||!validStudentList(data))throw new Error('Invalid student directory response');
+if(current()){usageEvent('report_loaded',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'ready',data,usageEvent)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'error');console.warn('NestHub students unavailable')}}
+}
 let sessionOverviewRequest=0;
 function validSessionOverview(data){
 return Number.isInteger(data?.franchise_id)&&data.franchise_id>0&&Array.isArray(data.sessions)&&data.sessions.every(r=>Number.isInteger(r.id)&&Array.isArray(r.scheduled_days)&&r.scheduled_days.every(d=>typeof d==='string')&&typeof r.start_time_slot==='string'&&typeof r.end_time_slot==='string'&&typeof r.is_active==='boolean'&&typeof r.display==='boolean'&&Number.isInteger(r.enrolled_students)&&r.enrolled_students>=0&&(r.max_students===null||Number.isInteger(r.max_students)));
@@ -117,7 +132,8 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-sessionOverviewRequest++;
+studentListRequest++;sessionOverviewRequest++;
+$('nhStudentDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
 $('rosterPage').classList.toggle('hidden',page!=='roster');
@@ -130,7 +146,8 @@ $('moduleBackBar').classList.toggle('hidden',page==='dashboard');
 $('hubSignOutFooter').classList.toggle('hidden',page!=='dashboard');
 const actualTab=shell.select(page,tab);
 usageEvent('page_view',{page,tab:actualTab||tab});
-if(page==='school'&&tab==='Sessions')loadSessionOverview();
+if(page==='school'&&actualTab==='Sessions')loadSessionOverview();
+if(page==='school'&&actualTab==='Students')loadStudentList();
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -159,7 +176,7 @@ try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type'
 catch(error){if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_failed',{kind:usageKind});showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{endUsage('logout');contextRequest++;dashboardRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{endUsage('logout');contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
