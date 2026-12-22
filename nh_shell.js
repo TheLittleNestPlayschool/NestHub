@@ -136,6 +136,7 @@ else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum deli
 else if(page==='growth'&&selected==='Overview')content=card('Sales overview','<div id="nhSalesOverview" aria-live="polite">Loading sales overview…</div>');
 else if(page==='growth'&&selected==='Pipeline')content=card('Sales pipeline','<div id="nhSalesPipeline" aria-live="polite">Loading pipeline…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Trials & visits','<div id="nhTrialList" aria-live="polite">Loading appointments…</div>');
+else if(page==='growth'&&selected==='Service')content=card('Service communications','<div id="nhServiceOverview" aria-live="polite">Loading service overview…</div>');
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
 else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
 else content=card(selected||title,'<p>'+ (explanation[selected]||(page==='growth'?'Sales, conversion and pipeline reporting will appear here.':page==='collections'?'Recorded tuition collection totals will appear here.':'Live data connection pending.'))+'</p><p class="nh-empty">Not connected yet.</p>');
