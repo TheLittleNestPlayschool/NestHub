@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences} from './nh_shell.js?v=14';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange} from './nh_shell.js?v=15';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -144,18 +144,35 @@ if(!res.ok||!validCurriculumOverview(data))throw new Error('Invalid curriculum r
 if(current()){usageEvent('report_loaded',{operation:'curriculum_overview'});renderCurriculumOverview(target,'ready',data,usageEvent)}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'curriculum_overview'});renderCurriculumOverview(target,'error')}}
 }
-let attendanceRequest=0;
-async function loadAttendanceOverview(){
-const token=readNestHubSession()?.token;if(!token)return;
-const seq=++attendanceRequest,target=$('nhAttendanceOverview');
-const current=()=>seq===attendanceRequest&&readNestHubSession()?.token===token&&target?.isConnected;
-renderAttendanceOverview(target,'loading');
-try{
-const res=await fetch('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_attendance_overview',{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
-const data=await res.json().catch(()=>null);
-if(!res.ok||!validAttendanceOverview(data))throw new Error('Invalid attendance report');
-if(current()){usageEvent('report_loaded',{operation:'attendance_overview'});renderAttendanceOverview(target,'ready',data,usageEvent)}
-}catch(error){if(current()){usageEvent('api_failed',{operation:'attendance_overview'});renderAttendanceOverview(target,'error')}}
+let attendanceRequest=0,attendanceController=null;
+function cancelAttendanceRequest(){attendanceRequest++;attendanceController?.abort();attendanceController=null}
+function loadAttendanceOverview(){
+const token=readNestHubSession()?.token,target=$('nhAttendanceOverview');if(!token||!target)return;
+target.replaceChildren();
+const controls=document.createElement('div'),report=document.createElement('div');report.setAttribute('aria-live','polite');target.append(controls,report);
+const today=manilaReportToday();
+const progress=message=>{report.replaceChildren();const p=document.createElement('p');p.className='nh-empty';p.textContent=message;report.append(p)};
+let selector;
+async function run(range){
+ cancelAttendanceRequest();const seq=attendanceRequest,controller=new AbortController();attendanceController=controller;selector.busy(true);
+ const current=()=>seq===attendanceRequest&&!controller.signal.aborted&&readNestHubSession()?.token===token&&target.isConnected;
+ try{
+  const batches=splitReportRange(range.start,range.end),classes=new Map(),sessions=new Map();let franchiseId=null;
+  for(let i=0;i<batches.length;i++){
+   if(!current())return;
+   progress(batches.length>1?'Loading attendance ('+(i+1)+' of '+batches.length+' months)…':'Loading attendance…');
+   const b=batches[i],url=new URL('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_attendance_overview');
+   url.searchParams.set('start_date',b.start);url.searchParams.set('end_date',b.end);
+   const res=await fetch(url.toString(),{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+   const d=await res.json().catch(()=>null);if(!current())return;
+   if(!res.ok||!validAttendanceOverview(d)||d.range_start!==b.start||d.range_end!==b.end||(franchiseId!==null&&d.franchise_id!==franchiseId)||d.attendance.some(r=>r.attendance_date<b.start||r.attendance_date>b.end))throw new Error('Invalid attendance range response');
+   franchiseId=d.franchise_id;for(const r of d.attendance){if(classes.has(r.id))throw new Error('Duplicate class across batches');classes.set(r.id,r)}for(const s of d.sessions)sessions.set(s.id,s);
+  }
+  if(current()){usageEvent('report_loaded',{operation:'attendance_overview'});renderAttendanceOverview(report,'ready',{franchise_id:franchiseId,month_start:range.start,report_date:range.end,attendance:[...classes.values()],sessions:[...sessions.values()]},usageEvent)}
+ }catch(error){if(current()){usageEvent('api_failed',{operation:'attendance_overview'});progress('Unable to load the complete period. Select Apply to retry.')}}finally{if(current()){attendanceController=null;selector.busy(false)}}
+}
+selector=renderReportPeriodSelector(controls,{today,track:usageEvent,onApply:run,onCancel(){cancelAttendanceRequest();selector.busy(false);progress('Loading canceled. Select Apply to retry.')}});
+run(selector.initialRange);
 }
 let sessionOverviewRequest=0;
 function validSessionOverview(data){
@@ -227,7 +244,7 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;attendanceRequest++;curriculumRequest++;experiencesRequest++;
+teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();curriculumRequest++;experiencesRequest++;
 $('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();$('nhTeacherDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
@@ -276,7 +293,7 @@ try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type'
 catch(error){if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_failed',{kind:usageKind});showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{endUsage('logout');attendanceRequest++;curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{endUsage('logout');cancelAttendanceRequest();curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
