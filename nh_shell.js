@@ -2,7 +2,7 @@
 const paths={overview:'M3 10L12 3l9 7v10H5V10 M9 20v-7h6v7',school:'M3 21V10l9-7 9 7v11 M8 21v-6h8v6 M8 10h1 M15 10h1',learning:'M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3Z M12 6v15',parents:'M12 20S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 12-10 12Z',growth:'M3 20h18 M4 15l6-6 4 4 7-8 M15 5h6v6',inbox:'M3 4h18v13H8l-5 4Z M7 9h10 M7 13h6',collections:'M3 6h18v14H3Z M3 6l14-3v3 M15 11h6v5h-6Z',franchise:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M5.6 18.4l2-2 M16.4 7.6l2-2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',more:'M4 6h16 M4 12h16 M4 18h16',bell:'M5 17h14l-2-4V9a5 5 0 0 0-10 0v4Z M10 20h4',task:'M5 4h14v17H5Z M9 4V2h6v2 M9 12l2 2 5-5',calendar:'M3 6h18v15H3Z M7 3v6 M17 3v6 M3 10h18',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2',camera:'M3 7h5l2-3h4l2 3h5v13H3Z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',award:'M12 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12 M8 14l-2 7 6-3 6 3-2-7'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[k]||paths.task)+'"/></svg>';
 const nav=[['dashboard','Overview','overview'],['school','My Playschool','school'],['learning','Learning','learning'],['parents','Parent Experience','parents'],['growth','Sales & Marketing','growth'],['messages','Communications','inbox'],['collections','Tuition & Collections','collections'],['franchise','My Franchise','franchise']];
-const tabs={school:['Students','Families','Teachers','Sessions','Attendance'],learning:['Curriculum','Classroom experiences','Development'],parents:['Media coverage','Special moments','NestHome engagement'],growth:['Overview','Pipeline','Trials & visits','Service','Advertising'],collections:['Overview','Payments','Billing'],franchise:['Branch information','Accounts','Documents','Support','Account']};
+const tabs={school:['Students','Families','Teachers','Sessions','Attendance'],learning:['Curriculum','Classroom experiences','Development'],parents:['Media coverage','Special moments','NestHome engagement'],growth:['Overview','Pipeline','Trials & visits','Service'],collections:['Overview','Payments','Billing'],franchise:['Branch information','Accounts','Documents','Support','Account']};
 const explanation={
 'Students':'Student enrollment, student profiles and attendance history will appear here.',
 'Families':'Family records and linked NestHome accounts will appear here.',
@@ -16,7 +16,6 @@ const explanation={
 'NestHome engagement':'Family account adoption and engagement will appear here.',
 'Pipeline':'Ads Journey stages and inquiry history will appear here.',
 'Service':'Sales and service oversight will appear here.',
-'Advertising':'Meta advertising integration is planned for Phase 2. Spend, reach and cost metrics are not connected yet.',
 'Payments':'Recorded tuition collections, payment methods and receipts will appear here.',
 'Billing':'Student balances and upcoming billing dates will appear here.',
 'Branch information':'Branch profile reporting will appear here.',
@@ -134,6 +133,7 @@ else if(page==='parents'&&selected==='Media coverage')content=card('Photos & vid
 else if(page==='learning'&&selected==='Development')content=card('Development & achievements','<div id="nhDevelopmentOverview" aria-live="polite">Loading development…</div>');
 else if(page==='learning'&&selected==='Classroom experiences')content=card('Classroom experiences','<div id="nhClassroomExperiences" aria-live="polite">Loading classroom experiences…</div>');
 else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
+else if(page==='growth'&&selected==='Overview')content=card('Sales overview','<div id="nhSalesOverview" aria-live="polite">Loading sales overview…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
 else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
