@@ -128,6 +128,7 @@ else if(page==='school'&&selected==='Families')content=card('Family directory','
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
 else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Class enrollment','<p>Daily enrollment includes full- and part-week plans. Schedules are managed by Head Office.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
+else if(page==='learning'&&selected==='Development')content=card('Development & achievements','<div id="nhDevelopmentOverview" aria-live="polite">Loading development…</div>');
 else if(page==='learning'&&selected==='Classroom experiences')content=card('Classroom experiences','<div id="nhClassroomExperiences" aria-live="polite">Loading classroom experiences…</div>');
 else if(page==='learning'&&selected==='Curriculum')content=card('Curriculum delivery','<div id="nhCurriculumOverview" aria-live="polite">Loading curriculum…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
@@ -420,4 +421,75 @@ kind.addEventListener('change',draw);
 bar.addEventListener('submit',e=>{e.preventDefault();error.textContent='';try{const values=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));const range=resolveReportRange(kind.value,values,today);splitReportRange(range.start,range.end);track('report_period_applied',{period:kind.value});onApply(range)}catch(e){error.textContent=e.message||'Choose a valid period.'}});
 cancel.addEventListener('click',()=>{track('report_period_canceled');onCancel()});
 return {busy(v){cancel.hidden=!v},initialRange:resolveReportRange('month',{month:today.slice(0,7)},today)};
+}
+
+/* Development: snapshot values and dated achievement records are intentionally separate. */
+const developmentFields=[['literacy','Literacy'],['oral_lang','Oral language'],['numeracy','Numeracy'],['gross_motor','Gross motor'],['fine_motor','Fine motor'],['creative_arts','Creative arts'],['personal','Personal development'],['receptive_lang','Receptive language'],['my_world','My world']];
+export function validDevelopmentOverview(d){
+ return Number.isInteger(d?.franchise_id)&&d.franchise_id>0&&attendanceDate(d.range_start)&&attendanceDate(d.range_end)&&d.range_start<=d.range_end&&Array.isArray(d.students)&&d.students.every(s=>s&&Number.isInteger(s.id)&&typeof s.is_active==='boolean')&&Array.isArray(d.achievements)&&d.achievements.every(a=>a&&Number.isInteger(a.id)&&Number.isInteger(a.student_id)&&Number.isInteger(a.badge_id))&&Array.isArray(d.badges)&&d.badges.every(b=>b&&Number.isInteger(b.id))&&Array.isArray(d.development_categories)&&d.development_categories.every(c=>c&&Number.isInteger(c.id));
+}
+export function developmentSummary(data,filter='active'){
+ const students=data.students.filter(s=>filter==='all'||s.is_active===(filter==='active')),ids=new Set(students.map(s=>s.id));
+ const awards=data.achievements.filter(a=>filter==='all'||ids.has(a.student_id));
+ const badges=new Map(data.badges.map(b=>[b.id,b])),cats=new Set(data.development_categories.map(c=>c.id)),counts=new Map(),byStudent=new Map();
+ let uncategorized=0,unlinked=0,hours=0,missingHours=0;
+ for(const s of students){if(typeof s.total_hours==='number'&&Number.isFinite(s.total_hours)&&s.total_hours>=0)hours+=s.total_hours;else missingHours++}
+ for(const a of awards){const category=badges.get(a.badge_id)?.development_category_id;if(cats.has(category))counts.set(category,(counts.get(category)||0)+1);else uncategorized++;
+  if(!ids.has(a.student_id)){unlinked++;continue}if(!byStudent.has(a.student_id))byStudent.set(a.student_id,[]);byStudent.get(a.student_id).push(a);
+ }
+ return {students,awards,badges,counts,byStudent,uncategorized,unlinked,hours,missingHours};
+}
+export function renderDevelopmentOverview(target,state,data,track=()=>{}){
+ if(!target)return;target.replaceChildren();
+ const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+ if(state!=='ready'){target.append(node('p',state==='loading'?'Loading development…':'Development unavailable. Select Apply to retry.','nh-empty'));return}
+ const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
+ const clean=v=>typeof v==='string'?v.trim():'';
+ const studentName=s=>clean(s.name)||clean(s.preferred_name)||'Student #'+s.id;
+ const number=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?fmt.format(v):'—';
+ const date=v=>new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
+ const stamp=v=>{if(v==null)return '—';const d=new Date(typeof v==='number'?v:/^\d+$/.test(String(v))?Number(v):v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(d):'—'};
+ target.append(node('p','Achievements: '+date(data.range_start)+' – '+date(data.range_end),'nh-student-summary'));
+ const filters=node('div','','nh-student-filters nh-development-filters');
+ const statusWrap=node('label','','nh-student-filter'),status=node('select');for(const [v,t]of [['active','Active students'],['inactive','Inactive students'],['all','All students']]){const o=node('option',t);o.value=v;status.append(o)}statusWrap.append(node('span','Student status'),status);
+ const searchWrap=node('label','','nh-student-filter'),search=node('input');search.type='search';search.placeholder='Search students';search.autocomplete='off';searchWrap.append(node('span','Student search'),search);
+ filters.append(statusWrap,searchWrap);target.append(filters);
+ const summary=node('div','','nh-attendance-summary nh-development-stats');target.append(summary);
+ const notes=node('p','','nh-empty');target.append(notes);
+ const categories=node('section','','nh-development-categories');target.append(categories);
+ const list=node('div','','nh-development-list');target.append(list);let limit=40;
+ const sortedCats=data.development_categories.slice().sort((a,b)=>(a.award_display_order??999)-(b.award_display_order??999)||String(a.name||'').localeCompare(String(b.name||'')));
+ function renderStudents(m){
+  list.replaceChildren();const q=search.value.trim().toLowerCase();
+  const rows=m.students.filter(s=>!q||studentName(s).toLowerCase().includes(q)||clean(s.preferred_name).toLowerCase().includes(q)).sort((a,b)=>studentName(a).localeCompare(studentName(b)));
+  const head=node('p',rows.length+' student'+(rows.length===1?'':'s')+' found','nh-student-result-count');list.append(head);
+  if(!rows.length){list.append(node('p','No matching students.','nh-empty'));return}
+  for(const s of rows.slice(0,limit)){
+   const awards=m.byStudent.get(s.id)||[],details=node('details','','nh-curriculum-record'),row=node('summary','','nh-development-row');
+   const name=node('div');name.append(node('strong',studentName(s)));if(clean(s.preferred_name)&&clean(s.preferred_name)!==studentName(s))name.append(node('small',clean(s.preferred_name),'nh-development-muted'));
+   row.append(name,node('span',number(s.total_hours)+' h','nh-development-hours'),node('span',awards.length+' achievement'+(awards.length===1?'':'s'),'nh-development-awards'),node('span',s.is_active?'Active':'Inactive','nh-student-state '+(s.is_active?'active':'inactive')),node('span','›','nh-curriculum-chevron'));details.append(row);
+   const body=node('div','','nh-curriculum-detail');body.append(node('h3','Current accumulated developmental points'),node('p','Recorded exposure values, not individual skill assessments.','nh-empty'));
+   const grid=node('div','','nh-development-points');for(const [key,label]of developmentFields){const box=node('div');box.append(node('small',label),node('strong',number(s[key])));grid.append(box)}body.append(grid);
+   body.append(node('h3','Achievements in selected period'));
+   if(!awards.length)body.append(node('p','No achievements recorded for this period.','nh-empty'));
+   for(const a of awards.slice().sort((a,b)=>Number(b.earned_at||0)-Number(a.earned_at||0))){const badge=m.badges.get(a.badge_id),line=node('div','','nh-development-achievement');line.append(node('span',clean(badge?.parent_title)||clean(badge?.name)||'Achievement definition unavailable'),node('span',stamp(a.earned_at)));body.append(line)}
+   details.append(body);details.addEventListener('toggle',()=>{if(details.open)track('development_student_opened')});list.append(details);
+  }
+  if(rows.length>limit){const more=node('button','Show more','nh-student-action nh-student-more');more.type='button';more.addEventListener('click',()=>{limit+=40;track('development_list_more');renderStudents(m)});list.append(more)}
+ }
+ let model;
+ function render(){
+  model=developmentSummary(data,status.value);summary.replaceChildren();categories.replaceChildren();
+  for(const [label,value]of [['Students',fmt.format(model.students.length)],['Accumulated hours',fmt.format(model.hours)+(model.missingHours?' (partial)':'')],['Achievements in period',fmt.format(model.awards.length)],['Students with achievements',fmt.format(model.byStudent.size)]]){const box=node('div');box.append(node('small',label),node('strong',value));summary.append(box)}
+  notes.textContent='Hours and developmental points are current accumulated values. Only achievements use the selected date range.'+(model.unlinked?' '+model.unlinked+' achievement records refer to students no longer in the branch directory.':'');
+  categories.append(node('h3','Achievements by developmental area'));
+  const catgrid=node('div','','nh-development-category-grid'),max=Math.max(1,...sortedCats.map(c=>model.counts.get(c.id)||0),model.uncategorized);
+  for(const c of sortedCats){const n=model.counts.get(c.id)||0,box=node('div','','nh-dev-category'),top=node('div');top.append(node('span',clean(c.award_short_name)||clean(c.name)||'Category #'+c.id),node('strong',fmt.format(n)));const bar=node('div','','nh-dev-bar'),fill=node('span');fill.style.width=(n/max*100)+'%';bar.append(fill);box.append(top,bar);catgrid.append(box)}
+  if(model.uncategorized){const box=node('div','','nh-dev-category');box.append(node('p','Uncategorized: '+fmt.format(model.uncategorized)));catgrid.append(box)}
+  if(!sortedCats.length)categories.append(node('p','No developmental category definitions returned.','nh-empty'));if(sortedCats.length||model.uncategorized)categories.append(catgrid);
+  renderStudents(model);
+ }
+ status.addEventListener('change',()=>{limit=40;track('development_filter_changed',{filter:'status_'+status.value});render()});
+ search.addEventListener('input',()=>{limit=40;renderStudents(model)});search.addEventListener('change',()=>track('development_search_used'));
+ render();
 }
