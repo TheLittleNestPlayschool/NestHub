@@ -156,3 +156,21 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-student-profile .nh-student-action{min-height:36px}
 .nh-student-more{min-height:40px}
 }
+
+/* Compact family directory; same density as student records. */
+.nh-family-children-title{font-size:13px;margin:12px 0 2px}
+.nh-family-home{white-space:normal}
+@media(min-width:1051px){
+.nh-family-head,.nh-family-row{grid-template-columns:minmax(170px,1.4fr) 70px 106px minmax(125px,1fr) 104px 52px;gap:7px}
+}
+@media(max-width:1050px){
+.nh-family-row{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px}
+.nh-family-name{grid-column:1 / 3;grid-row:1}
+.nh-family-child-count{grid-column:1;grid-row:2;color:#697970;font-size:11px}
+.nh-family-child-count:after{content:" children"}
+.nh-family-active-count{grid-column:2;grid-row:2;color:#697970;font-size:11px}
+.nh-family-active-count:after{content:" active"}
+.nh-family-home{grid-column:1;grid-row:3}
+.nh-family-last{grid-column:2;grid-row:3;font-size:11px;color:#697970;text-align:right}
+.nh-family-row .nh-student-action{grid-column:3;grid-row:1 / 4;align-self:center}
+}
