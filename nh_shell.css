@@ -303,3 +303,17 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 #nhAttendanceOverview .nh-attendance-table td:nth-child(n+3):before{content:attr(data-label);display:block;color:#697970;font-size:10px}
 .nh-attendance-clear-date{min-height:40px}
 }
+
+/* Shared reporting range toolbar. The attendance summary/table retain the compact width. */
+.nh-report-period{display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;margin:5px 0 3px}
+.nh-report-period>.nh-student-filter{width:115px;min-width:90px}
+.nh-period-fields{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px;min-width:0}
+.nh-period-fields>.nh-student-filter{width:142px}
+.nh-period-fields>.nh-student-filter:has(input[type="number"]){width:88px}
+.nh-period-fields>.nh-student-filter:has(select){width:80px}
+.nh-period-apply,.nh-period-cancel{min-height:33px}
+.nh-period-apply{background:#37664a;color:#fff;border-color:#37664a}
+.nh-period-apply:hover{background:#2e573f;color:#fff}
+.nh-period-cancel[hidden]{display:none}
+.nh-attendance-local-filters{max-width:100%;grid-template-columns:minmax(160px,1.3fr) minmax(140px,1fr);gap:6px}
+@media(max-width:767px){.nh-report-period>.nh-student-filter{width:96px}.nh-period-fields>.nh-student-filter{width:132px}.nh-period-apply,.nh-period-cancel{min-height:40px}.nh-attendance-local-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
