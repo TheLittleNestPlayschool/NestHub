@@ -390,3 +390,33 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-moment-staff-name{grid-column:2;grid-row:2;font-size:11px;text-align:right}
 .nh-moment-row>.nh-curriculum-chevron{grid-column:3;grid-row:1/3}
 }
+
+/* Parent experience: NestHome account adoption and usage */
+#nhParentEngagement{max-width:1040px}
+#nhParentEngagement .nh-engagement-heading{font-size:14px;margin:12px 0 6px}
+.nh-attendance-summary.nh-engagement-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#nhParentEngagement .nh-empty{margin:5px 0 9px}
+.nh-engagement-event-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.nh-engagement-event{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;background:#f4f7f4;border-radius:5px;font-size:12px;color:#506459}
+.nh-engagement-event strong{font-size:15px;color:#293d30}
+.nh-engagement-tags{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 10px}
+.nh-engagement-tags span{padding:4px 8px;font-size:12px;background:#eef3ee;border-radius:5px;color:#506459}
+#nhParentEngagement .nh-engagement-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}
+.nh-engagement-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,125px) minmax(0,90px) minmax(0,85px) minmax(0,110px) 14px;gap:8px;padding:8px;align-items:center;font-size:12px;cursor:pointer;list-style:none}
+.nh-engagement-row::-webkit-details-marker{display:none}
+.nh-engagement-name{min-width:0}
+.nh-engagement-name strong,.nh-engagement-name small{display:block;overflow-wrap:anywhere}
+.nh-engagement-state,.nh-engagement-time,.nh-engagement-sessions,.nh-engagement-last{color:#506459;overflow-wrap:anywhere}
+.nh-engagement-account{display:flex;align-items:baseline;justify-content:space-between;gap:6px;border-bottom:1px solid #e4e9e4;padding:4px 0;font-size:12px}
+.nh-engagement-account span{color:#506459;text-align:right}
+@media(max-width:767px){
+.nh-attendance-summary.nh-engagement-stats,.nh-engagement-event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#nhParentEngagement .nh-engagement-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+#nhParentEngagement .nh-engagement-filters label:last-child{grid-column:1/-1}
+.nh-engagement-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 14px;gap:4px 6px}
+.nh-engagement-name{grid-column:1/3;grid-row:1}
+.nh-engagement-state{grid-column:1;grid-row:2}.nh-engagement-sessions{grid-column:2;grid-row:2;text-align:right}
+.nh-engagement-time{grid-column:1;grid-row:3}.nh-engagement-last{grid-column:2;grid-row:3;text-align:right}
+.nh-engagement-row>.nh-curriculum-chevron{grid-column:3;grid-row:1/4}
+.nh-engagement-account{align-items:flex-start;flex-direction:column}.nh-engagement-account span{text-align:left}
+}
