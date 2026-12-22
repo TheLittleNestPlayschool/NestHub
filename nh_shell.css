@@ -363,3 +363,30 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 #nhMediaOverview .nh-media-table td:first-child{grid-column:1/-1;font-weight:700}
 #nhMediaOverview .nh-media-table td:nth-child(n+2):before{content:attr(data-label);display:block;color:#697970;font-size:10px}
 }
+
+/* Parent experience: special moments */
+#nhMomentsOverview{max-width:1020px}
+.nh-attendance-summary.nh-moments-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}
+#nhMomentsOverview .nh-empty{margin:5px 0 9px}
+#nhMomentsOverview .nh-moments-empty{padding:12px 0}
+#nhMomentsOverview .nh-moments-subheading{font-size:14px;margin:12px 0 5px}
+#nhMomentsOverview .nh-moments-staff{max-width:660px}
+#nhMomentsOverview .nh-moments-staff th,#nhMomentsOverview .nh-moments-staff td{padding:4px 7px}
+#nhMomentsOverview .nh-moments-staff th:first-child,#nhMomentsOverview .nh-moments-staff td:first-child{text-align:left}
+#nhMomentsOverview .nh-moments-filters{margin:12px 0 6px;grid-template-columns:minmax(0,1.4fr) minmax(0,150px) minmax(0,1fr) minmax(0,1.2fr)}
+.nh-moment-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,150px) minmax(0,1fr) 14px;align-items:center;gap:8px;padding:8px;cursor:pointer;font-size:13px;list-style:none}
+.nh-moment-row::-webkit-details-marker{display:none}
+.nh-moment-name{min-width:0}
+.nh-moment-name strong,.nh-moment-name small{display:block;overflow-wrap:anywhere}
+.nh-moment-date,.nh-moment-staff-name{color:#506459;overflow-wrap:anywhere}
+.nh-moment-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:6px 0}
+.nh-moment-detail{padding-top:4px}
+@media(max-width:767px){
+.nh-attendance-summary.nh-moments-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+#nhMomentsOverview .nh-moments-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nh-moment-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 14px;gap:4px 6px}
+.nh-moment-name{grid-column:1/3;grid-row:1}
+.nh-moment-date{grid-column:1;grid-row:2;font-size:11px}
+.nh-moment-staff-name{grid-column:2;grid-row:2;font-size:11px;text-align:right}
+.nh-moment-row>.nh-curriculum-chevron{grid-column:3;grid-row:1/3}
+}
