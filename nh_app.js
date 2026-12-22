@@ -1,6 +1,7 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell} from './nh_shell.js?v=7';
+import {createNestHubShell} from './nh_shell.js?v=8';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
+import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
@@ -56,6 +57,20 @@ if(!res.ok)throw new Error(data.message||data.error||'Calendar request failed');
 usageEvent('report_loaded',{operation:'calendar'});calendarData=data;$('nhCalendarStatus').textContent=data.calendar_records.length?'':'Counts not yet updated for this period. Missing values are marked —.';renderCalendar();
 const scroll=$('nhCalendarScroll');if(scroll.scrollWidth>scroll.clientWidth){const todayColumn=calToday.getDay(),dayWidth=scroll.scrollWidth/7;scroll.scrollLeft=Math.max(0,(todayColumn-1)*dayWidth)}else scroll.scrollLeft=0;
 }catch(error){if(request===calendarRequest){usageEvent('api_failed',{operation:'calendar'});$('nhCalendarStatus').textContent='Unable to load calendar: '+(error?.message||'Unknown error')}}}
+let familyListRequest=0;
+const FAMILY_LIST_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_family_list';
+async function loadFamilyList(){
+const token=readNestHubSession()?.token;if(!token)return;
+const seq=++familyListRequest;
+const current=()=>seq===familyListRequest&&readNestHubSession()?.token===token;
+renderFamilyDirectory($('nhFamilyDirectory'),'loading');
+try{
+const res=await fetch(FAMILY_LIST_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
+const data=await res.json().catch(()=>null);
+if(!res.ok||!validFamilyList(data))throw new Error('Invalid family directory response');
+if(current()){usageEvent('report_loaded',{operation:'family_list'});renderFamilyDirectory($('nhFamilyDirectory'),'ready',data,usageEvent)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'family_list'});renderFamilyDirectory($('nhFamilyDirectory'),'error');console.warn('NestHub families unavailable')}}
+}
 let studentListRequest=0;
 const STUDENT_LIST_ENDPOINT='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_student_list';
 async function loadStudentList(){
@@ -141,8 +156,8 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-studentListRequest++;sessionOverviewRequest++;
-$('nhStudentDirectory')?.replaceChildren();
+familyListRequest++;studentListRequest++;sessionOverviewRequest++;
+$('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
 $('rosterPage').classList.toggle('hidden',page!=='roster');
@@ -157,6 +172,7 @@ const actualTab=shell.select(page,tab);
 usageEvent('page_view',{page,tab:actualTab||tab});
 if(page==='school'&&actualTab==='Sessions')loadSessionOverview();
 if(page==='school'&&actualTab==='Students')loadStudentList();
+if(page==='school'&&actualTab==='Families')loadFamilyList();
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
