@@ -27,7 +27,19 @@ const days=Array.isArray(r.scheduled_days)?r.scheduled_days.filter(x=>typeof x==
 const time=[t(r.start_time_slot),t(r.end_time_slot)].filter(Boolean).join('–');
 return {type:r.is_active===true?'active':'inactive',label:[days,time].filter(Boolean).join(' · ')||t(r.name)||'Schedule #'+id,status:r.is_active===true?'':'Inactive schedule',id};
 }
-export function renderStudentDirectory(target,state,data,track=()=>{}){
+export function validStudentDetail(data,id){
+return data?.student?.id===id&&Array.isArray(data?.attendance?.records)&&data.learning&&typeof data.learning==='object'&&data.media&&typeof data.media==='object'&&data.tuition&&typeof data.tuition==='object';
+}
+const numberLabel=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-PH',{maximumFractionDigits:2}).format(v):'—';
+const peso=v=>typeof v==='number'&&Number.isFinite(v)?new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2}).format(v):'—';
+const contact=v=>{const a=t(v);return !a||/^(none|n\/a|null|not provided|0+|none@gmail\.com)$/i.test(a)?'—':a};
+function detailSchedule(s){
+if(!s)return 'No valid schedule assigned';
+const days=Array.isArray(s.scheduled_days)?s.scheduled_days.filter(x=>typeof x==='string').join(', '):'';
+const time=[t(s.start_time_slot),t(s.end_time_slot)].filter(Boolean).join('–');
+return [days,time].filter(Boolean).join(' · ')||t(s.name)||'—';
+}
+export function renderStudentDirectory(target,state,data,track=()=>{},loadDetail=null){
 if(!target)return;
 target.replaceChildren();
 const node=(tag,content='',cls='')=>{const e=document.createElement(tag);e.textContent=content;if(cls)e.className=cls;return e};
@@ -50,17 +62,68 @@ const scheduleFilter=select(scheduleOptions);labeled('Schedule',scheduleFilter);
 const count=node('p','','nh-student-result-count');count.setAttribute('aria-live','polite');target.append(count);
 const profile=node('section','','nh-student-profile');profile.hidden=true;target.append(profile);
 const table=node('div','','nh-students-list');target.append(table);
-let limit=30;
-function showProfile(x){
-profile.replaceChildren();profile.hidden=false;
-const top=node('div','','nh-student-profile-top');const title=node('h3',name(x.s));title.tabIndex=-1;const close=node('button','Close','nh-student-action');close.type='button';close.addEventListener('click',()=>{profile.hidden=true;profile.replaceChildren()});top.append(title,close);profile.append(top);
+let limit=30,profileVersion=0,profileController=null;
+function clearProfile(){
+profileVersion++;profileController?.abort();profileController=null;profile.hidden=true;profile.replaceChildren();
+}
+function fieldList(container,items){
 const fields=node('dl','','nh-student-profile-fields');
-for(const [label,val]of [['Preferred name',t(x.s.preferred_name)||'—'],['Age',studentAge(x.s.date_of_birth)],['Date of birth',dateLabel(x.s.date_of_birth)],['Status',status(x.s)],['Enrollment schedule',x.schedule.label+(x.schedule.status?' · '+x.schedule.status:'')],['Enrolled date',dateLabel(x.s.enrolled_date)],['Start date',dateLabel(x.s.start_date)]]){
-const group=node('div');group.append(node('dt',label),node('dd',val));fields.append(group)}
-profile.append(fields);track('student_profile_opened');title.focus({preventScroll:true});profile.scrollIntoView({block:'nearest',behavior:'smooth'});
+for(const [label,val] of items){const group=node('div');group.append(node('dt',label),node('dd',String(val??'—')));fields.append(group)}
+container.append(fields);
+}
+function registration(container,s,schedule){
+fieldList(container,[['Preferred name',t(s.preferred_name)||'—'],['Age',studentAge(s.date_of_birth)],['Date of birth',dateLabel(s.date_of_birth)],['Status',status(s)],['Enrollment schedule',schedule],['Enrolled date',dateLabel(s.enrolled_date)],['Start date',dateLabel(s.start_date)],['Gender',t(s.gender)||'—'],['Primary language',t(s.primary_language)||'—'],['Nationality',t(s.nationality)||'—']]);
+}
+function renderDetail(container,d){
+container.replaceChildren();
+const tabs=node('div','','nh-tabs');const sections=[['overview','Overview'],['family','Family'],['attendance','Attendance'],['learning','Learning & media'],['tuition','Tuition']];
+tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Student profile sections');container.append(tabs);
+const body=node('div');container.append(body);
+let selected='overview';
+const buttons=[];
+const show=key=>{
+selected=key;
+for(const [k,b] of buttons){b.classList.toggle('active',k===key);b.setAttribute('aria-pressed',String(k===key))}
+body.replaceChildren();
+if(key==='overview'){
+registration(body,d.student,detailSchedule(d.session)+(d.session&&d.session.is_active!==true?' · Inactive schedule':''));
+}else if(key==='family'){
+if(!d.parent){body.append(node('p','No linked family record available for this branch.','nh-empty'));return}
+const p=d.parent;
+fieldList(body,[['Parent / guardian',contact(p.full_name)],['Phone',contact(p.phone)],['Email',contact(p.email)],['Second parent',contact(p.second_parent_full_name)],['Second phone',contact(p.second_parent_phone_number)],['Second email',contact(p.second_parent_email_address)]]);
+}else if(key==='attendance'){
+const rows=d.attendance.records.slice().sort((a,b)=>String(b.attendance_date||'').localeCompare(String(a.attendance_date||'')));
+body.append(node('p',dateLabel(d.attendance.month_start)+' – '+dateLabel(d.attendance.report_date)));
+if(!rows.length){body.append(node('p','No attendance records for this period.','nh-empty'));return}
+body.append(node('p',rows.length+' recorded entries'));
+for(const r of rows){const row=node('div','','nh-item'),left=node('div'),right=node('div');left.append(node('strong',dateLabel(r.attendance_date)),node('small',t(r.attendance_status)||'Status not recorded'));right.append(node('strong',numberLabel(r.hours_applied)+' hours'),node('small',r.development_applied===true?'Development applied':r.development_applied===false?'Development not applied':'Development status unavailable'));row.append(left,right);body.append(row)}
+}else if(key==='learning'){
+fieldList(body,[['Recorded learning hours',numberLabel(d.learning.total_hours)],['Achievements',numberLabel(d.learning.badge_count)],['Special moments',numberLabel(d.learning.moment_count)],['Recorded media',numberLabel(d.media.total_media)],['Sharable media',numberLabel(d.media.sharable_media)]]);
+}else if(key==='tuition'){
+fieldList(body,[['Monthly tuition',peso(d.tuition.monthly_tuition_fee)],['Recorded student balance',peso(d.tuition.student_balance)],['Next bill date (recorded)',dateLabel(d.tuition.next_bill_date)],['Billing cycle start',dateLabel(d.tuition.billing_cycle_start)]]);
+}
+};
+for(const [key,label]of sections){const b=node('button',label,'nh-tab');b.type='button';b.addEventListener('click',()=>{if(selected!==key){track('student_profile_tab',{tab:key});show(key)}});buttons.push([key,b]);tabs.append(b)}
+show('overview');
+}
+async function showProfile(x){
+clearProfile();const version=profileVersion;profile.hidden=false;
+const top=node('div','','nh-student-profile-top');const title=node('h3',name(x.s));title.tabIndex=-1;const close=node('button','Close','nh-student-action');close.type='button';close.addEventListener('click',clearProfile);top.append(title,close);profile.append(top);
+const content=node('div');profile.append(content);
+registration(content,x.s,x.schedule.label+(x.schedule.status?' · '+x.schedule.status:''));
+track('student_profile_opened');title.focus({preventScroll:true});profile.scrollIntoView({block:'nearest',behavior:'smooth'});
+if(!loadDetail)return;
+const loading=node('p','Loading student details…','nh-empty');content.append(loading);
+const controller=new AbortController();profileController=controller;
+const current=()=>version===profileVersion&&!controller.signal.aborted&&profile.isConnected!==false;
+try{
+const d=await loadDetail(x.s.id,controller.signal);
+if(!current())return;
+title.textContent=name(d.student);renderDetail(content,d);
+}catch(error){if(current()){loading.textContent='Additional student details unavailable. Close and reopen to retry.';}}
 }
 function render(){
-table.replaceChildren();profile.hidden=true;profile.replaceChildren();
+table.replaceChildren();clearProfile();
 const q=search.value.trim().toLowerCase();
 const filtered=all.filter(x=>{
 if(stateFilter.value==='active'&&x.s.is_active!==true||stateFilter.value==='inactive'&&x.s.is_active!==false)return false;
