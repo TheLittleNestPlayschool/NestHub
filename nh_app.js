@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange} from './nh_shell.js?v=15';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=16';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -117,6 +117,29 @@ usageEvent('report_loaded',{operation:'student_detail'});return detail;
 }catch(error){if(current()&&!signal.aborted)usageEvent('api_failed',{operation:'student_detail'});throw error}
 })}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'error');console.warn('NestHub students unavailable')}}
+}
+let developmentRequest=0,developmentController=null;
+function cancelDevelopmentRequest(){developmentRequest++;developmentController?.abort();developmentController=null}
+function loadDevelopmentOverview(){
+const token=readNestHubSession()?.token,target=$('nhDevelopmentOverview');if(!token||!target)return;
+target.replaceChildren();
+const controls=document.createElement('div'),report=document.createElement('div');report.setAttribute('aria-live','polite');target.append(controls,report);
+const progress=message=>{report.replaceChildren();const p=document.createElement('p');p.className='nh-empty';p.textContent=message;report.append(p)};
+let selector;
+async function run(range){
+ cancelDevelopmentRequest();const seq=developmentRequest,controller=new AbortController();developmentController=controller;selector.busy(true);
+ const current=()=>seq===developmentRequest&&!controller.signal.aborted&&readNestHubSession()?.token===token&&target.isConnected;
+ progress('Loading development…');
+ try{
+  const url=new URL('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_development_overview');url.searchParams.set('start_date',range.start);url.searchParams.set('end_date',range.end);
+  const res=await fetch(url.toString(),{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+  const d=await res.json().catch(()=>null);if(!current())return;
+  if(!res.ok||!validDevelopmentOverview(d)||d.range_start!==range.start||d.range_end!==range.end)throw new Error('Invalid development response');
+  if(current()){usageEvent('report_loaded',{operation:'development_overview'});renderDevelopmentOverview(report,'ready',d,usageEvent)}
+ }catch(error){if(current()){usageEvent('api_failed',{operation:'development_overview'});renderDevelopmentOverview(report,'error')}}finally{if(current()){developmentController=null;selector.busy(false)}}
+}
+selector=renderReportPeriodSelector(controls,{today:manilaReportToday(),track:usageEvent,onApply:run,onCancel(){cancelDevelopmentRequest();selector.busy(false);progress('Loading canceled. Select Apply to retry.')}});
+run(selector.initialRange);
 }
 let experiencesRequest=0;
 async function loadClassroomExperiences(){
@@ -244,7 +267,7 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();curriculumRequest++;experiencesRequest++;
+teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();cancelDevelopmentRequest();curriculumRequest++;experiencesRequest++;
 $('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();$('nhTeacherDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
@@ -265,6 +288,7 @@ if(page==='school'&&actualTab==='Teachers')loadTeacherList();
 if(page==='school'&&actualTab==='Attendance')loadAttendanceOverview();
 if(page==='learning'&&actualTab==='Curriculum')loadCurriculumOverview();
 if(page==='learning'&&actualTab==='Classroom experiences')loadClassroomExperiences();
+if(page==='learning'&&actualTab==='Development')loadDevelopmentOverview();
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
