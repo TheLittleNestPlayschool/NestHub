@@ -260,3 +260,13 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-displayed-class[open] .nh-curriculum-chevron{transform:rotate(90deg)}
 .nh-enrollment-pattern{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #e0e6e0;font-size:12px}
 @media(max-width:767px){.nh-attendance-summary.nh-session-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nh-displayed-class-row{grid-template-columns:minmax(0,1fr) auto 14px;gap:5px;padding:8px 2px}.nh-displayed-class-title{grid-column:1}.nh-displayed-class-total{grid-column:2;text-align:right}.nh-displayed-class-days{grid-column:1 / -1;grid-row:2}.nh-displayed-class-row>.nh-curriculum-chevron{grid-column:3;grid-row:1}.nh-displayed-day{min-width:41px}}
+
+/* Classroom experiences, compact rows with source and processed details. */
+.nh-experience-row{display:grid;grid-template-columns:minmax(0,1fr) 106px minmax(105px,.65fr) 100px 15px;gap:8px;align-items:center;cursor:pointer;list-style:none;padding:7px 5px;font-size:12px}
+.nh-experience-row::-webkit-details-marker{display:none}
+.nh-experience-row:hover{background:#f4f6f3}
+.nh-experience-title strong,.nh-experience-title small{display:block;overflow-wrap:anywhere}
+.nh-experience-title strong{font-size:13px}
+.nh-experience-title small{font-size:11px;color:#697970;margin-top:2px}
+.nh-experience-date,.nh-experience-staff{color:#53645a}
+@media(max-width:767px){.nh-experience-row{grid-template-columns:minmax(0,1fr) auto 14px;gap:4px 6px;padding:7px 2px}.nh-experience-title{grid-column:1;grid-row:1}.nh-experience-row .nh-student-state{grid-column:2;grid-row:1}.nh-experience-date{grid-column:1;grid-row:2}.nh-experience-staff{grid-column:2;grid-row:2;text-align:right}.nh-experience-row>.nh-curriculum-chevron{grid-column:3;grid-row:1 / 3}}
