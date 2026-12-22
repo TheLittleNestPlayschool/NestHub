@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview} from './nh_shell.js?v=12';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences} from './nh_shell.js?v=13';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -118,6 +118,19 @@ usageEvent('report_loaded',{operation:'student_detail'});return detail;
 })}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'error');console.warn('NestHub students unavailable')}}
 }
+let experiencesRequest=0;
+async function loadClassroomExperiences(){
+const token=readNestHubSession()?.token;if(!token)return;
+const seq=++experiencesRequest,target=$('nhClassroomExperiences');
+const current=()=>seq===experiencesRequest&&readNestHubSession()?.token===token&&target?.isConnected;
+renderClassroomExperiences(target,'loading');
+try{
+const res=await fetch('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_classroom_experiences',{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
+const data=await res.json().catch(()=>null);
+if(!res.ok||!validClassroomExperiences(data))throw new Error('Invalid classroom experiences report');
+if(current()){usageEvent('report_loaded',{operation:'classroom_experiences'});renderClassroomExperiences(target,'ready',data,usageEvent)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'classroom_experiences'});renderClassroomExperiences(target,'error')}}
+}
 let curriculumRequest=0;
 async function loadCurriculumOverview(){
 const token=readNestHubSession()?.token;if(!token)return;
@@ -214,7 +227,7 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;attendanceRequest++;curriculumRequest++;
+teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;attendanceRequest++;curriculumRequest++;experiencesRequest++;
 $('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();$('nhTeacherDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
@@ -234,6 +247,7 @@ if(page==='school'&&actualTab==='Families')loadFamilyList();
 if(page==='school'&&actualTab==='Teachers')loadTeacherList();
 if(page==='school'&&actualTab==='Attendance')loadAttendanceOverview();
 if(page==='learning'&&actualTab==='Curriculum')loadCurriculumOverview();
+if(page==='learning'&&actualTab==='Classroom experiences')loadClassroomExperiences();
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
