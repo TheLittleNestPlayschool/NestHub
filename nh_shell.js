@@ -110,6 +110,7 @@ let content;
 if(page==='school'&&selected==='Students')content=card('Student directory','<div id="nhStudentDirectory" aria-live="polite">Loading students…</div>');
 else if(page==='school'&&selected==='Families')content=card('Family directory','<div id="nhFamilyDirectory" aria-live="polite">Loading families…</div>');
 else if(page==='school'&&selected==='Teachers')content=card('Teacher directory','<div id="nhTeacherDirectory" aria-live="polite">Loading teachers…</div>');
+else if(page==='school'&&selected==='Attendance')content=card('Class attendance','<div id="nhAttendanceOverview" aria-live="polite">Loading attendance…</div>');
 else if(page==='school'&&selected==='Sessions')content=card('Calendar and rosters',calendarItems())+card('Enrollment schedules','<p>Schedules are managed by Head Office. Overlapping schedules may share a class; configured limits are not confirmed availability.</p><div id="nhSessionOverview" aria-live="polite">Loading schedules…</div>');
 else if(page==='growth'&&selected==='Trials & visits')content=card('Appointments & feedback',requests());
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
@@ -129,4 +130,61 @@ return '';
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-nh-page],[data-nh-signout]');if(!b||!root.contains(b))return;if(b.hasAttribute('data-nh-signout')){signOut();return}openPage(b.dataset.nhPage,b.dataset.nhTab||'',b.dataset.nhKind||'',b.dataset.nhFolder||'')});
 return {select,context,dashboardRequests,dashboardMetrics,sessionOverview,show(){document.body.classList.add('nh-signed-in')},hide(){document.body.classList.remove('nh-signed-in');context();dashboardRequests('idle');dashboardMetrics('idle');placeholder.replaceChildren()}};
+}
+
+/* Monthly attendance report: one row per recorded class, never inferred absences. */
+const attendanceDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
+const attendanceCount=v=>Number.isInteger(v)&&v>=0;
+export function validAttendanceOverview(d){
+return Number.isInteger(d?.franchise_id)&&d.franchise_id>0&&attendanceDate(d.month_start)&&attendanceDate(d.report_date)&&Array.isArray(d.sessions)&&d.sessions.every(s=>s&&Number.isInteger(s.id))&&Array.isArray(d.attendance)&&d.attendance.every(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.session_id)&&attendanceDate(r.attendance_date)&&attendanceCount(r.attendance_records)&&Array.isArray(r.attendance_statuses)&&r.attendance_statuses.length===r.attendance_records&&r.attendance_statuses.every(s=>s===null||typeof s==='string')&&(r.total_hours===null||(typeof r.total_hours==='number'&&Number.isFinite(r.total_hours)&&r.total_hours>=0)));
+}
+export function attendanceTotals(rows){
+return rows.reduce((a,r)=>{
+ a.classes++;a.records+=r.attendance_records;
+ for(const s of r.attendance_statuses){const v=String(s??'').trim().toLowerCase();if(v==='present')a.present++;else if(v==='absent')a.absent++;else a.other++}
+ if(typeof r.total_hours==='number')a.hours+=r.total_hours;else a.missingHours++;
+ return a;
+},{classes:0,records:0,present:0,absent:0,other:0,hours:0,missingHours:0});
+}
+export function renderAttendanceOverview(target,state,data,track=()=>{}){
+if(!target)return;target.replaceChildren();
+const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+if(state!=='ready'){target.append(node('p',state==='loading'?'Loading attendance…':'Attendance unavailable. Reopen Attendance to retry.','nh-empty'));return}
+const fmt=new Intl.NumberFormat('en-PH',{maximumFractionDigits:2});
+const day=v=>new Intl.DateTimeFormat('en-PH',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
+const sessions=new Map(data.sessions.map(s=>[s.id,s]));
+const name=id=>{const s=sessions.get(id);return s?.name||'Schedule #'+id};
+const compactName=id=>{const s=sessions.get(id);return Array.isArray(s?.scheduled_days)&&s.scheduled_days.length?s.scheduled_days.map(d=>String(d).slice(0,3)).join(', ')+' · '+(s.start_time_slot||'—')+'–'+(s.end_time_slot||'—'):name(id)};
+const rows=data.attendance.slice().sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)||String(sessions.get(a.session_id)?.start_time_slot||'').localeCompare(String(sessions.get(b.session_id)?.start_time_slot||''))||a.id-b.id);
+target.append(node('p',day(data.month_start)+' – '+day(data.report_date),'nh-student-summary'));
+const filters=node('div','','nh-student-filters nh-attendance-filters');target.append(filters);
+function filter(label,options){const wrap=node('label','','nh-student-filter'),select=node('select');wrap.append(node('span',label),select);for(const [v,t]of options){const o=node('option',t);o.value=v;select.append(o)}filters.append(wrap);return select}
+const ids=[...new Set(rows.map(r=>r.session_id))].sort((a,b)=>name(a).localeCompare(name(b)));
+const schedule=filter('Schedule',[['all','All recorded schedules'],...ids.map(id=>[String(id),name(id)])]);
+const status=filter('Class records',[['all','All classes'],['recorded','With attendance records'],['unmatched','No matched records'],['absent','With absences']]);
+const summary=node('div','','nh-attendance-summary');target.append(summary);
+const notice=node('p','','nh-empty');target.append(notice);
+const scroll=node('div','','nh-attendance-scroll');target.append(scroll);
+function render(){
+const visible=rows.filter(r=>(schedule.value==='all'||String(r.session_id)===schedule.value)&&(status.value==='all'||(status.value==='recorded'?r.attendance_records>0:status.value==='unmatched'?r.attendance_records===0:r.attendance_statuses.some(s=>String(s).trim().toLowerCase()==='absent'))));
+const totals=attendanceTotals(visible);
+const rate=(p,a,o)=>p+a+o>0?fmt.format(p/(p+a+o)*100)+'%':'—';
+const markHours=totals.missingHours?' (partial)':'';
+summary.replaceChildren();
+for(const [label,value]of [['Classes recorded',fmt.format(totals.classes)],['Attendance entries',fmt.format(totals.records)],['Present',fmt.format(totals.present)],['Absent',fmt.format(totals.absent)],['Present rate',rate(totals.present,totals.absent,totals.other)],['Recorded student-hours',fmt.format(totals.hours)+markHours]]){const cell=node('div');cell.append(node('small',label),node('strong',value));summary.append(cell)}
+const unknown=visible.filter(r=>r.attendance_records===0).length;
+notice.textContent=[unknown?unknown+' class record(s) have no matched student attendance.':'',totals.other?totals.other+' entries have other or missing statuses.':'','Recorded classes only; missing records are not counted as absences.'].filter(Boolean).join(' ');
+scroll.replaceChildren();
+if(!visible.length){scroll.append(node('p','No class records in this view.','nh-empty'));return}
+const table=node('table','','nh-attendance-table');table.setAttribute('aria-label','Recorded class attendance');const thead=node('thead'),head=node('tr');
+for(const label of ['Date','Schedule','Entries','Present','Absent','Other','Rate','Student-hours']){const th=node('th',label);th.scope='col';head.append(th)}thead.append(head);table.append(thead);
+const body=node('tbody');
+for(const r of visible){const t=attendanceTotals([r]),row=node('tr');
+const values=[day(r.attendance_date),compactName(r.session_id),fmt.format(t.records),t.records?fmt.format(t.present):'—',t.records?fmt.format(t.absent):'—',t.records?fmt.format(t.other):'—',rate(t.present,t.absent,t.other),r.total_hours===null?'—':fmt.format(r.total_hours)];
+const labels=['Date','Schedule','Entries','Present','Absent','Other','Rate','Student-hours'];
+values.forEach((v,i)=>{const cell=node('td',v);cell.dataset.label=labels[i];if(i===1){cell.title=name(r.session_id);if(r.attendance_records===0)cell.append(node('small','No matched records','nh-attendance-muted'));if(r.ambiguous_legacy_candidates>0)cell.append(node('small','Ambiguous legacy matches','nh-attendance-muted'))}row.append(cell)});
+body.append(row)}table.append(body);scroll.append(table);
+}
+schedule.addEventListener('change',()=>{track('attendance_filter_changed',{filter:schedule.value==='all'?'all_schedules':'single_schedule'});render()});
+status.addEventListener('change',()=>{track('attendance_filter_changed',{filter:'records_'+status.value});render()});render();
 }
