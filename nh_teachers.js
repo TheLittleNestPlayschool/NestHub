@@ -57,7 +57,7 @@ try{
 const d=await loadDetail(t.id,controller.signal);if(!current())return;
 loading.textContent=dateLabel(d.month_start)+' – '+dateLabel(d.report_date);
 const contributions=node('dl','','nh-student-profile-fields');const fmt=n=>new Intl.NumberFormat('en-PH').format(n);
-for(const [label,value]of [['Student attendance records',d.attendance_records],['Media records',d.media_records],['Sharable media records',d.sharable_media_records],['Special moments',d.special_moments],['Classroom experiences',d.classroom_experiences]]){
+for(const [label,value]of [['Student attendance records',d.attendance_records],...(['present_records','absent_records','other_status_records'].every(k=>Number.isInteger(d[k])&&d[k]>=0)?[['Present entries',d.present_records],['Absent entries',d.absent_records],...(d.other_status_records?[['Other attendance statuses',d.other_status_records]]:[])]:[]),['Media records',d.media_records],['Sharable media records',d.sharable_media_records],['Special moments',d.special_moments],['Classroom experiences',d.classroom_experiences]]){
 const group=node('div');group.append(node('dt',label),node('dd',fmt(value)));contributions.append(group)}
 details.append(contributions);details.append(node('p','Counts reflect records linked to this teacher. Media records may include the same upload linked to multiple students.','nh-empty'));
 }catch(error){if(current())loading.textContent='Classroom contribution data unavailable. Close and reopen to retry.';}
