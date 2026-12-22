@@ -317,3 +317,29 @@ body.nh-signed-in .main:has(#homeView:not(.hidden)){padding:0 12px 82px}
 .nh-period-cancel[hidden]{display:none}
 .nh-attendance-local-filters{max-width:100%;grid-template-columns:minmax(160px,1.3fr) minmax(140px,1fr);gap:6px}
 @media(max-width:767px){.nh-report-period>.nh-student-filter{width:96px}.nh-period-fields>.nh-student-filter{width:132px}.nh-period-apply,.nh-period-cancel{min-height:40px}.nh-attendance-local-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* Compact development overview: period awards versus cumulative snapshot. */
+#nhWorkspace .nh-shell-card:has(#nhDevelopmentOverview){max-width:980px;width:100%}
+.nh-development-filters{grid-template-columns:minmax(120px,.65fr) minmax(160px,1fr);max-width:600px;gap:6px}
+.nh-development-filters .nh-student-filter{grid-column:auto}
+.nh-attendance-summary.nh-development-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.nh-development-stats>div{padding:6px 8px}
+.nh-development-stats strong{font-size:17px;margin-top:2px}
+.nh-development-categories h3{font-size:13px;margin:8px 0 5px;color:#293631}
+.nh-development-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 10px;margin-bottom:9px}
+.nh-dev-category{padding:5px 7px;border:1px solid #e0e6e0;border-radius:6px;min-width:0}
+.nh-dev-category>div:first-child{display:flex;justify-content:space-between;gap:5px;font-size:12px}
+.nh-dev-bar{height:5px;border-radius:4px;background:#e6efe6;margin-top:4px;overflow:hidden}
+.nh-dev-bar>span{display:block;height:100%;background:#527b59;border-radius:4px}
+.nh-development-row{display:grid;grid-template-columns:minmax(0,1fr) 100px 112px 65px 14px;gap:7px;align-items:center;cursor:pointer;list-style:none;padding:6px 5px;font-size:12px}
+.nh-development-row::-webkit-details-marker{display:none}
+.nh-development-row:hover{background:#f4f6f3}
+.nh-development-row strong{font-size:13px}
+.nh-development-muted{display:block;font-size:11px;color:#697970}
+.nh-development-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.nh-development-points>div{background:white;border-radius:5px;padding:5px}
+.nh-development-points small,.nh-development-points strong{display:block;font-size:12px}
+.nh-development-points small{font-size:11px;color:#697970}
+.nh-development-achievement{display:flex;gap:10px;justify-content:space-between;border-bottom:1px solid #e0e6e0;padding:4px 0;font-size:12px}
+.nh-development-achievement>span:last-child{white-space:nowrap;color:#697970}
+@media(max-width:767px){.nh-development-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nh-attendance-summary.nh-development-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nh-development-row{grid-template-columns:minmax(0,1fr) auto auto 14px;gap:4px 6px}.nh-development-row>div{grid-column:1 / 3;grid-row:1}.nh-development-row .nh-student-state{grid-column:3;grid-row:1}.nh-development-hours{grid-column:1;grid-row:2}.nh-development-awards{grid-column:2 / 4;grid-row:2;text-align:right}.nh-development-row>.nh-curriculum-chevron{grid-column:4;grid-row:1 / 3}.nh-development-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
