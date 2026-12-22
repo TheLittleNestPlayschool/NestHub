@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview} from './nh_shell.js?v=11';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview} from './nh_shell.js?v=12';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -177,7 +177,15 @@ try{
 const res=await fetch(DASHBOARD_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
 const data=await res.json().catch(()=>null);
 if(!res.ok||!validDashboard(data))throw new Error('Dashboard response unavailable or invalid');
-if(current()){usageEvent('report_loaded',{operation:'dashboard'});shell.dashboardMetrics('ready',data)}
+if(current()){
+usageEvent('report_loaded',{operation:'dashboard'});shell.dashboardMetrics('ready',data);
+try{
+ const sessionsRes=await fetch(SESSION_OVERVIEW_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
+ const sessionsData=await sessionsRes.json().catch(()=>null);
+ if(!sessionsRes.ok||!validSessionOverview(sessionsData)||sessionsData.franchise_id!==data.franchise_id)throw new Error('Invalid class report');
+ if(current()){usageEvent('report_loaded',{operation:'dashboard_occupancy'});shell.dashboardOccupancy('ready',sessionsData.sessions,data.active_students)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'dashboard_occupancy'});shell.dashboardOccupancy('error')}}
+}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'dashboard'});shell.dashboardMetrics('error');console.warn('NestHub dashboard unavailable:',error?.message||error)}}
 }
 let contextRequest=0;
