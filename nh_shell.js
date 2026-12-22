@@ -175,21 +175,17 @@ const name=id=>{const s=sessions.get(id);return s?.name||'Schedule #'+id};
 const compactName=id=>{const s=sessions.get(id);return Array.isArray(s?.scheduled_days)&&s.scheduled_days.length?s.scheduled_days.map(d=>String(d).slice(0,3)).join(', ')+' · '+(s.start_time_slot||'—')+'–'+(s.end_time_slot||'—'):name(id)};
 const rows=data.attendance.slice().sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)||String(sessions.get(a.session_id)?.start_time_slot||'').localeCompare(String(sessions.get(b.session_id)?.start_time_slot||''))||a.id-b.id);
 const period=node('p',day(data.month_start)+' – '+day(data.report_date),'nh-student-summary');target.append(period);
-const filters=node('div','','nh-student-filters nh-attendance-filters nh-attendance-date-filters');target.append(filters);
+const filters=node('div','','nh-student-filters nh-attendance-filters nh-attendance-local-filters');target.append(filters);
 function filter(label,options){const wrap=node('label','','nh-student-filter'),select=node('select');wrap.append(node('span',label),select);for(const [v,t]of options){const o=node('option',t);o.value=v;select.append(o)}filters.append(wrap);return select}
-const dateWrap=node('label','','nh-student-filter nh-attendance-day-filter'),dateInput=node('input');dateInput.type='date';dateInput.min=data.month_start;dateInput.max=data.report_date;dateInput.setAttribute('aria-label','Attendance date');dateWrap.append(node('span','Date'),dateInput);filters.append(dateWrap);
-const clearDate=node('button','All dates','nh-student-action nh-attendance-clear-date');clearDate.type='button';clearDate.setAttribute('aria-label','Show all report dates');filters.append(clearDate);
 const ids=[...new Set(rows.map(r=>r.session_id))].sort((a,b)=>name(a).localeCompare(name(b)));
 const schedule=filter('Schedule',[['all','All recorded schedules'],...ids.map(id=>[String(id),compactName(id)])]);
 const status=filter('Class records',[['all','All classes'],['recorded','With attendance records'],['unmatched','No matched records'],['absent','With absences']]);
 const summary=node('div','','nh-attendance-summary nh-attendance-metrics');target.append(summary);
 const notice=node('p','','nh-empty');target.append(notice);
 const scroll=node('div','','nh-attendance-scroll');target.append(scroll);
+let limit=60;
 function render(){
-const selectedDate=dateInput.value||'';
-period.textContent=selectedDate?day(selectedDate):day(data.month_start)+' – '+day(data.report_date);
-clearDate.disabled=!selectedDate;
-const visible=rows.filter(r=>(!selectedDate||r.attendance_date===selectedDate)&&(schedule.value==='all'||String(r.session_id)===schedule.value)&&(status.value==='all'||(status.value==='recorded'?r.attendance_records>0:status.value==='unmatched'?r.attendance_records===0:r.attendance_statuses.some(s=>String(s).trim().toLowerCase()==='absent'))));
+const visible=rows.filter(r=>(schedule.value==='all'||String(r.session_id)===schedule.value)&&(status.value==='all'||(status.value==='recorded'?r.attendance_records>0:status.value==='unmatched'?r.attendance_records===0:r.attendance_statuses.some(s=>String(s).trim().toLowerCase()==='absent'))));
 const totals=attendanceTotals(visible);
 const rate=(p,a,o)=>p+a+o>0?fmt.format(p/(p+a+o)*100)+'%':'—';
 const markHours=totals.missingHours?' (partial)':'';
@@ -202,16 +198,16 @@ if(!visible.length){scroll.append(node('p','No class records in this view.','nh-
 const table=node('table','','nh-attendance-table');table.setAttribute('aria-label','Recorded class attendance');const thead=node('thead'),head=node('tr');
 for(const label of ['Date','Schedule','Entries','Present','Absent','Other','Rate','Hours']){const th=node('th',label);th.scope='col';head.append(th)}thead.append(head);table.append(thead);
 const body=node('tbody');
-for(const r of visible){const t=attendanceTotals([r]),row=node('tr');
+for(const r of visible.slice(0,limit)){const t=attendanceTotals([r]),row=node('tr');
 const values=[day(r.attendance_date),compactName(r.session_id),fmt.format(t.records),t.records?fmt.format(t.present):'—',t.records?fmt.format(t.absent):'—',t.records?fmt.format(t.other):'—',rate(t.present,t.absent,t.other),r.total_hours===null?'—':fmt.format(r.total_hours)];
 const labels=['Date','Schedule','Entries','Present','Absent','Other','Rate','Student-hours'];
 values.forEach((v,i)=>{const cell=node('td',v);cell.dataset.label=labels[i];if(i===1){cell.title=name(r.session_id);if(r.attendance_records===0)cell.append(node('small','No matched records','nh-attendance-muted'));if(r.ambiguous_legacy_candidates>0)cell.append(node('small','Ambiguous legacy matches','nh-attendance-muted'))}row.append(cell)});
 body.append(row)}table.append(body);scroll.append(table);
+if(visible.length>limit){const more=node('button','Show more ('+Math.min(60,visible.length-limit)+')','nh-student-action nh-student-more');more.type='button';more.addEventListener('click',()=>{limit+=60;track('attendance_list_more');render()});scroll.append(more)}
 }
-schedule.addEventListener('change',()=>{track('attendance_filter_changed',{filter:schedule.value==='all'?'all_schedules':'single_schedule'});render()});
-status.addEventListener('change',()=>{track('attendance_filter_changed',{filter:'records_'+status.value});render()});
-dateInput.addEventListener('change',()=>{if(dateInput.value&&(!attendanceDate(dateInput.value)||dateInput.value<data.month_start||dateInput.value>data.report_date))dateInput.value='';track('attendance_filter_changed',{filter:dateInput.value?'single_date':'all_dates'});render()});
-clearDate.addEventListener('click',()=>{dateInput.value='';track('attendance_filter_changed',{filter:'all_dates'});render()});render();
+schedule.addEventListener('change',()=>{limit=60;track('attendance_filter_changed',{filter:schedule.value==='all'?'all_schedules':'single_schedule'});render()});
+status.addEventListener('change',()=>{limit=60;track('attendance_filter_changed',{filter:'records_'+status.value});render()});
+render();
 }
 
 /* Curriculum delivery based on recorded class attendance, grouped by lesson ID. */
@@ -358,4 +354,70 @@ details.append(body);details.addEventListener('toggle',()=>{if(details.open)trac
 }
 staffFilter.addEventListener('change',()=>{track('experience_filter_changed',{filter:staffFilter.value==='all'?'all_staff':staffFilter.value==='unknown'?'unlinked_staff':'single_staff'});render()});
 processing.addEventListener('change',()=>{track('experience_filter_changed',{filter:'processing_'+processing.value});render()});render();
+}
+
+/* Reusable calendar period controls; dates are ISO calendar dates, independent of device timezone. */
+const reportISO=d=>d.toISOString().slice(0,10);
+const reportDate=v=>{if(!attendanceDate(v))throw new Error('Choose a valid date.');const d=new Date(v+'T00:00:00Z');if(reportISO(d)!==v)throw new Error('Choose a valid date.');return d};
+const reportYMD=(y,m,d)=>reportISO(new Date(Date.UTC(y,m-1,d)));
+export function manilaReportToday(now=new Date()){
+const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));
+return p.year+'-'+p.month+'-'+p.day;
+}
+export function resolveReportRange(kind,values,today){
+reportDate(today);let start,end;
+if(kind==='custom'){start=values.start;end=values.end;reportDate(start);reportDate(end)}
+else if(kind==='day'||kind==='week'){
+ const d=reportDate(values.date);start=values.date;end=start;
+ if(kind==='week'){d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);start=reportISO(d);d.setUTCDate(d.getUTCDate()+6);end=reportISO(d)}
+}else if(kind==='month'){
+ const m=/^(\d{4})-(\d{2})$/.exec(values.month||'');if(!m||+m[2]<1||+m[2]>12)throw new Error('Choose a valid month.');
+ const y=+m[1],n=+m[2];start=reportYMD(y,n,1);end=reportYMD(y,n+1,0);
+}else if(kind==='quarter'||kind==='year'){
+ const y=Number(values.year),q=kind==='year'?1:Number(values.quarter);if(!Number.isInteger(y)||y<1900||y>9999||!Number.isInteger(q)||q<1||q>4)throw new Error('Choose a valid year or quarter.');
+ const m=(q-1)*3+1;start=reportYMD(y,m,1);end=reportYMD(y,kind==='year'?13:m+3,0);
+}else throw new Error('Choose a period.');
+reportDate(start);reportDate(end);
+if(start>today)throw new Error('Choose a period that has already started.');
+if(end>today)end=today;
+if(start>end)throw new Error('Start date must not be after end date.');
+return {start,end};
+}
+export function splitReportRange(start,end){
+reportDate(start);reportDate(end);if(start>end)throw new Error('Invalid date range.');
+const ranges=[];let cursor=start;
+while(cursor<=end){
+ const d=reportDate(cursor),last=reportYMD(d.getUTCFullYear(),d.getUTCMonth()+2,0),stop=last<end?last:end;
+ ranges.push({start:cursor,end:stop});
+ if(ranges.length>24)throw new Error('Choose a range of 24 calendar months or less.');
+ const next=reportDate(stop);next.setUTCDate(next.getUTCDate()+1);cursor=reportISO(next);
+}
+return ranges;
+}
+export function renderReportPeriodSelector(target,{today=manilaReportToday(),onApply,onCancel=()=>{},track=()=>{}}){
+const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
+target.replaceChildren();const bar=node('form','','nh-report-period'),kind=node('select');const base=node('label','','nh-student-filter');base.append(node('span','Period'),kind);bar.append(base);
+for(const [v,t]of [['day','Day'],['week','Week'],['month','Month'],['quarter','Quarter'],['year','Year'],['custom','Custom range']]){const o=node('option',t);o.value=v;kind.append(o)}kind.value='month';
+const fields=node('div','','nh-period-fields');bar.append(fields);
+const apply=node('button','Apply','nh-student-action nh-period-apply');apply.type='submit';const cancel=node('button','Cancel','nh-student-action nh-period-cancel');cancel.type='button';cancel.hidden=true;bar.append(apply,cancel);target.append(bar);
+const error=node('p','','nh-attendance-muted');error.setAttribute('role','alert');target.append(error);
+let controls={};
+function field(label,key,type,value){const w=node('label','','nh-student-filter'),i=node('input');i.type=type;i.value=value;i.required=true;if(type==='date')i.max=today;if(type==='month')i.max=today.slice(0,7);if(type==='number'){i.min='1900';i.max=today.slice(0,4);i.step='1'}controls[key]=i;w.append(node('span',label),i);fields.append(w);return i}
+function draw(){
+ fields.replaceChildren();controls={};error.textContent='';
+ switch(kind.value){
+ case 'day':field('Date','date','date',today);break;
+ case 'week':field('Date in week','date','date',today);break;
+ case 'month':field('Month','month','month',today.slice(0,7));break;
+ case 'quarter':{
+ const w=node('label','','nh-student-filter'),q=node('select');for(let n=1;n<=4;n++){const o=node('option','Q'+n);o.value=String(n);q.append(o)}q.value=String(Math.ceil(Number(today.slice(5,7))/3));controls.quarter=q;w.append(node('span','Quarter'),q);fields.append(w);field('Year','year','number',today.slice(0,4));break;}
+ case 'year':field('Year','year','number',today.slice(0,4));break;
+ case 'custom':field('From','start','date',today.slice(0,7)+'-01');field('To','end','date',today);break;
+ }
+}
+draw();
+kind.addEventListener('change',draw);
+bar.addEventListener('submit',e=>{e.preventDefault();error.textContent='';try{const values=Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value]));const range=resolveReportRange(kind.value,values,today);splitReportRange(range.start,range.end);track('report_period_applied',{period:kind.value});onApply(range)}catch(e){error.textContent=e.message||'Choose a valid period.'}});
+cancel.addEventListener('click',()=>{track('report_period_canceled');onCancel()});
+return {busy(v){cancel.hidden=!v},initialRange:resolveReportRange('month',{month:today.slice(0,7)},today)};
 }
