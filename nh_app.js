@@ -1,5 +1,6 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell} from './nh_shell.js?v=5';
+import {createNestHubShell} from './nh_shell.js?v=6';
+import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 /*   NestHub login and mobile franchise workspace*/
 const $=id=>document.getElementById(id);
 const loginView=$('loginView'),homeView=$('homeView'),form=$('loginForm'),button=$('signInButton'),message=$('loginMessage');
@@ -51,9 +52,9 @@ const request=++calendarRequest;calendarData=null;$('nhCalendarGrid').replaceChi
 const params=new URLSearchParams({start_date:calendarKey(calendarDate(0)),end_date:calendarKey(calendarDate(20))});
 try{const res=await fetch(CALENDAR_ENDPOINT+'?'+params,{headers:{Accept:'application/json',Authorization:'Bearer '+session.token}});const data=await res.json().catch(()=>({}));
 if(!res.ok)throw new Error(data.message||data.error||'Calendar request failed');if(!Array.isArray(data.sessions)||!Array.isArray(data.calendar_records))throw new Error('Unexpected calendar response');if(request!==calendarRequest||!readNestHubSession()?.token)return;
-calendarData=data;$('nhCalendarStatus').textContent=data.calendar_records.length?'':'Counts not yet updated for this period. Missing values are marked —.';renderCalendar();
+usageEvent('report_loaded',{operation:'calendar'});calendarData=data;$('nhCalendarStatus').textContent=data.calendar_records.length?'':'Counts not yet updated for this period. Missing values are marked —.';renderCalendar();
 const scroll=$('nhCalendarScroll');if(scroll.scrollWidth>scroll.clientWidth){const todayColumn=calToday.getDay(),dayWidth=scroll.scrollWidth/7;scroll.scrollLeft=Math.max(0,(todayColumn-1)*dayWidth)}else scroll.scrollLeft=0;
-}catch(error){if(request===calendarRequest)$('nhCalendarStatus').textContent='Unable to load calendar: '+(error?.message||'Unknown error')}}
+}catch(error){if(request===calendarRequest){usageEvent('api_failed',{operation:'calendar'});$('nhCalendarStatus').textContent='Unable to load calendar: '+(error?.message||'Unknown error')}}}
 let sessionOverviewRequest=0;
 function validSessionOverview(data){
 return Number.isInteger(data?.franchise_id)&&data.franchise_id>0&&Array.isArray(data.sessions)&&data.sessions.every(r=>Number.isInteger(r.id)&&Array.isArray(r.scheduled_days)&&r.scheduled_days.every(d=>typeof d==='string')&&typeof r.start_time_slot==='string'&&typeof r.end_time_slot==='string'&&typeof r.is_active==='boolean'&&typeof r.display==='boolean'&&Number.isInteger(r.enrolled_students)&&r.enrolled_students>=0&&(r.max_students===null||Number.isInteger(r.max_students)));
@@ -67,8 +68,8 @@ try{
 const res=await fetch(SESSION_OVERVIEW_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
 const data=await res.json().catch(()=>null);
 if(!res.ok||!validSessionOverview(data))throw new Error('Invalid session overview response');
-if(current())shell.sessionOverview('ready',data.sessions);
-}catch(error){if(current()){shell.sessionOverview('error');console.warn('NestHub schedules unavailable:',error?.message||error)}}
+if(current()){usageEvent('report_loaded',{operation:'session_overview'});shell.sessionOverview('ready',data.sessions)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'session_overview'});shell.sessionOverview('error');console.warn('NestHub schedules unavailable:',error?.message||error)}}
 }
 let dashboardRequest=0;
 function validDashboard(data){
@@ -87,8 +88,8 @@ try{
 const res=await fetch(DASHBOARD_ENDPOINT,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store'});
 const data=await res.json().catch(()=>null);
 if(!res.ok||!validDashboard(data))throw new Error('Dashboard response unavailable or invalid');
-if(current())shell.dashboardMetrics('ready',data);
-}catch(error){if(current()){shell.dashboardMetrics('error');console.warn('NestHub dashboard unavailable:',error?.message||error)}}
+if(current()){usageEvent('report_loaded',{operation:'dashboard'});shell.dashboardMetrics('ready',data)}
+}catch(error){if(current()){usageEvent('api_failed',{operation:'dashboard'});shell.dashboardMetrics('error');console.warn('NestHub dashboard unavailable:',error?.message||error)}}
 }
 let contextRequest=0;
 function resetHubHeader(){$('hubWelcome').replaceChildren();const first=document.createElement('span');first.textContent='Welcome';const second=document.createElement('span');second.textContent='NestHub';$('hubWelcome').append(first,second);$('hubSaying').replaceChildren()}
@@ -111,9 +112,9 @@ const emojis=Array.isArray(data?.emojis)?data.emojis.slice(0,2).map(item=>item?.
 const target=$('hubSaying');target.replaceChildren();
 if(lines.length){const words=document.createElement('span');words.className='hub-quote-text';lines.forEach((line,i)=>{const part=document.createElement('span');part.className='hub-quote-line';part.textContent=(i===0?'“':'')+line+(i===lines.length-1?'”':'');words.append(part)});target.append(words)}
 if(lines.length&&emojis.length){const icons=document.createElement('span');icons.className='hub-quote-emojis';icons.textContent=emojis.join('  ');target.append(icons)}
-}catch(error){if(request===contextRequest)console.warn('NestHub context unavailable:',error?.message||error)}
+}catch(error){if(request===contextRequest){usageEvent('api_failed',{operation:'context'});console.warn('NestHub context unavailable:',error?.message||error)}}
 }
-function showHome(){loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
+function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
 sessionOverviewRequest++;
@@ -127,14 +128,15 @@ if(page==='messages'){loadHubMessages();loadHubActionRequests()}
 $('placeholderPage').classList.toggle('hidden',primary.includes(page));
 $('moduleBackBar').classList.toggle('hidden',page==='dashboard');
 $('hubSignOutFooter').classList.toggle('hidden',page!=='dashboard');
-shell.select(page,tab);
+const actualTab=shell.select(page,tab);
+usageEvent('page_view',{page,tab:actualTab||tab});
 if(page==='school'&&tab==='Sessions')loadSessionOverview();
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
 function showKind(next){
 if(submitting)return;
-drafts[kind]=$('hubText').value;kind=next;
+drafts[kind]=$('hubText').value;kind=next;usageEvent('roster_form_view',{kind});
 document.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('chosen',b.dataset.kind===kind));
 const roster=kind==='roster';
 $('hubTitle').textContent=roster?'Submit Weekly Roster':'Report Calendar Update';
@@ -152,12 +154,12 @@ $('hubPopupOk').addEventListener('click',()=>{const saved=$('hubPopupTitle').tex
 $('hubSubmit').addEventListener('click',async()=>{
 if(submitting)return;
 const text=$('hubText').value.trim(),session=readNestHubSession();if(!text||!session?.token)return;
-drafts[kind]=text;submitting=true;$('hubSubmit').disabled=true;showSubmitPopup('Submitting…','Saving your submission.','⏳',false);
-try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({roster_text:text})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||data.error||'Unable to save submission.');if(!data?.weekly_roster?.id)throw new Error('Xano did not confirm a saved record. Check before resubmitting.');drafts[kind]='';showSubmitPopup('Record Saved','Your submission has been saved.','✓',true)}
-catch(error){showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
+const usageKind=kind;usageEvent('roster_submit_clicked',{kind:usageKind});drafts[kind]=text;submitting=true;$('hubSubmit').disabled=true;showSubmitPopup('Submitting…','Saving your submission.','⏳',false);
+try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({roster_text:text})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||data.error||'Unable to save submission.');if(!data?.weekly_roster?.id)throw new Error('Xano did not confirm a saved record. Check before resubmitting.');if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_succeeded',{kind:usageKind});drafts[kind]='';showSubmitPopup('Record Saved','Your submission has been saved.','✓',true)}
+catch(error){if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_failed',{kind:usageKind});showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{contextRequest++;dashboardRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{endUsage('logout');contextRequest++;dashboardRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
@@ -202,10 +204,12 @@ const headers={Authorization:'Bearer '+token,Accept:'application/json'};
 let body;
 if(method==='GET')for(const [key,value]of Object.entries(params))url.searchParams.set(key,String(value));
 else{headers['Content-Type']='application/json';body=JSON.stringify(params)}
+try{
 const res=await fetch(url.toString(),{method,headers,body,cache:'no-store'});
 const data=await res.json().catch(()=>({}));
-if(!res.ok)throw new Error(data.message||data.error||'Messaging request failed ('+res.status+').');
-return data;
+if(!res.ok){if(readNestHubSession()?.token===token)usageEvent('api_http_error',{operation:endpoint,status:res.status});throw new Error(data.message||data.error||'Messaging request failed ('+res.status+').')}
+if(readNestHubSession()?.token===token)usageEvent('api_succeeded',{operation:endpoint});return data;
+}catch(error){if(readNestHubSession()?.token===token)usageEvent('api_failed',{operation:endpoint});throw error}
 }
 function talkComposer(){
 const enabled=Boolean(talkCurrent&&talkCanSend&&!talkSending);
@@ -344,6 +348,7 @@ if(talkFolder!=='conversations')talkRenderActionFolder();
 }
 }
 function talkSetFolder(folder){
+usageEvent('inbox_folder_view',{folder});
 if(!talkFolderConfig[folder])return;
 talkFolder=folder;
 document.querySelectorAll('[data-talk-folder]').forEach(button=>{const active=button.dataset.talkFolder===folder;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
@@ -400,7 +405,7 @@ list.append(bubble);
 list.scrollTop=list.scrollHeight;
 }
 async function talkSelect(row){
-talkCurrent=row.id;
+usageEvent('conversation_opened');talkCurrent=row.id;
 $('messagesPage').querySelector('.nh-talk-grid').classList.add('has-active');
 talkCanSend=false;
 talkComposer();talkRenderList();
@@ -437,14 +442,15 @@ $('nhTalkForm').addEventListener('submit',async event=>{
 event.preventDefault();
 if(!talkCurrent||!talkCanSend||talkSending)return;
 const text=$('nhTalkText').value.trim();if(!text)return;
-const conversationId=talkCurrent;talkSending=true;talkComposer();
+const conversationId=talkCurrent;const usageToken=readNestHubSession()?.token;usageEvent('message_send_clicked');talkSending=true;talkComposer();
 try{
 await talkRequest('comm_franchise_message_send',{conversation_id:conversationId,message_text:text,reply_to_message_id:0},'POST');
+if(readNestHubSession()?.token===usageToken)usageEvent('message_send_succeeded');
 $('nhTalkText').value='';
 const row=talkConversations.find(x=>String(x.id)===String(conversationId));
 if(row)await talkSelect(row);
 await loadHubMessages();
-}catch(error){$('nhTalkStatus').textContent=error.message;$('nhTalkStatus').classList.add('error')}
+}catch(error){if(readNestHubSession()?.token===usageToken)usageEvent('message_send_failed');$('nhTalkStatus').textContent=error.message;$('nhTalkStatus').classList.add('error')}
 finally{talkSending=false;talkComposer()}
 });
 
@@ -455,7 +461,7 @@ if(!talkActiveStatuses.has(String(row.status||'')))return;
 if(Number(row.recipient_user_id)!==Number(talkActionUserId)||!talkActionUserId)return;
 if(row.status==='scheduled'&&Number(row.scheduled_at)>Date.now())return;
 if(!talkActionIsTrial(row))return;
-talkOutcomeId=Number(row.id);
+usageEvent('trial_feedback_opened',{kind:/visit/.test(String(row.request_type))?'visit':'trial'});talkOutcomeId=Number(row.id);
 const data=row.request_data&&typeof row.request_data==='object'?row.request_data:{};
 $('nhTalkOutcomeTitle').textContent=/visit/.test(String(row.request_type))?'Submit visit outcome':'Submit free-trial outcome';
 const child=String(data.child_name||data.student_name||'').trim();
@@ -490,6 +496,7 @@ if(!outcome){$('nhTalkOutcomeSelect').focus();return}
 const row=talkActionRequests.find(item=>Number(item.id)===talkOutcomeId);
 if(!row||Number(row.recipient_user_id)!==Number(talkActionUserId)||!talkActionUserId)return;
 const id=talkOutcomeId;
+const feedbackToken=readNestHubSession()?.token;usageEvent('trial_feedback_submit_clicked');
 talkOutcomeSaving=true;
 $('nhTalkOutcomeSubmit').disabled=true;
 $('nhTalkOutcomeCancel').disabled=true;
@@ -500,10 +507,12 @@ try{
 const result=await talkRequest('comm_franchise_action_request_respond',{action_request_id:id,response_outcome:outcome,response_notes:$('nhTalkOutcomeNotes').value.trim(),response_data:{}},'POST');
 const updated=result.action_request||result.data?.action_request||{};
 if(Number(updated.id)!==id||String(updated.status)!=='submitted'||Number(updated.responded_at)<=0)throw new Error('Submission was not confirmed. Refresh the request status before resubmitting.');
+if(readNestHubSession()?.token===feedbackToken)usageEvent('trial_feedback_submit_succeeded');
 talkOutcomeSaving=false;talkCloseOutcome(true);
 talkSetFolder('completed');
 await loadHubActionRequests();
 }catch(error){
+if(readNestHubSession()?.token===feedbackToken)usageEvent('trial_feedback_submit_failed');
 $('nhTalkOutcomeError').textContent=error?.message||'Could not submit feedback. Check the request status before trying again.';
 $('nhTalkOutcomeError').classList.remove('hidden');
 }finally{
@@ -515,7 +524,7 @@ $('nhTalkOutcomeSubmit').textContent='Submit Feedback';
 }
 });
 
-const shell=createNestHubShell({openPage(page,tab,kind,folder){if(kind)showKind(kind);if(folder)talkSetFolder(folder);showPage(page,tab)},signOut(){ $('signOut').click() }});
+const shell=createNestHubShell({track:usageEvent,openPage(page,tab,kind,folder){if(kind)showKind(kind);if(folder)talkSetFolder(folder);showPage(page,tab)},signOut(){ $('signOut').click() }});
 talkSetFolder('conversations');
 if(readNestHubSession())showHome();
 button.disabled=!LOGIN_ENDPOINT;
