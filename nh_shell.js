@@ -139,7 +139,7 @@ else if(page==='growth'&&selected==='Trials & visits')content=card('Trials & vis
 else if(page==='growth'&&selected==='Service')content=card('Service communications','<div id="nhServiceOverview" aria-live="polite">Loading service overview…</div>');
 else if(page==='collections')content=card(selected==='Overview'?'Tuition collections':selected==='Payments'?'Recorded receipts':'Student billing','<div id="nhCollections" aria-live="polite">Loading tuition and collections…</div>');
 else if(page==='franchise'&&selected==='Support')content=card('Head Office support',item('inbox','Messages','Contact your support team','Open','messages','','conversations'));
-else if(page==='franchise'&&selected==='Account')content=card('Your account','<p id="nhAccountName"></p><button type="button" class="nh-cta" data-nh-signout>Sign out</button>');
+else if(page==='franchise'&&['Branch information','Accounts','Account'].includes(selected))content=card(selected==='Account'?'Your account':selected,'<div id="nhFranchiseDetail" aria-live="polite">Loading franchise information…</div>'+(selected==='Account'?'<button type="button" class="nh-cta" data-nh-signout>Sign out</button>':''));
 else content=card(selected||title,'<p>'+ (explanation[selected]||(page==='growth'?'Sales, conversion and pipeline reporting will appear here.':page==='collections'?'Recorded tuition collection totals will appear here.':'Live data connection pending.'))+'</p><p class="nh-empty">Not connected yet.</p>');
 placeholder.innerHTML=heading(title)+'<div class="nh-tabs" role="group" aria-label="'+title+' sections">'+tabHtml+'</div>'+content;
 if(el('nhAccountName'))el('nhAccountName').textContent=person||'Signed-in franchise user';
