@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=23';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=24';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -7,6 +7,7 @@ import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 import {validMediaOverview,mergeMediaOverview,mediaSummary,renderMediaOverview} from './nh_media.js?v=1';
 import {validMomentsOverview,mergeMomentsOverview,momentsSummary,renderMomentsOverview} from './nh_moments.js?v=1';
 import {validParentEngagement,mergeParentEngagement,parentEngagementSummary,renderParentEngagement} from './nh_engagement.js?v=1';
+import {validCollectionsOverview,buildCollectionsOverview,renderCollections} from './nh_collections.js?v=1';
 import {validServiceOverview,buildServiceOverview,renderServiceOverview} from './nh_service.js?v=1';
 import {validTrialList,buildTrialList,renderTrialList} from './nh_trials.js?v=1';
 import {validSalesPipeline,buildSalesPipeline,renderSalesPipeline} from './nh_pipeline.js?v=1';
@@ -124,6 +125,20 @@ usageEvent('report_loaded',{operation:'student_detail'});return detail;
 }catch(error){if(current()&&!signal.aborted)usageEvent('api_failed',{operation:'student_detail'});throw error}
 })}
 }catch(error){if(current()){usageEvent('api_failed',{operation:'student_list'});renderStudentDirectory($('nhStudentDirectory'),'error');console.warn('NestHub students unavailable')}}
+}
+let collectionsRequest=0,collectionsController=null;
+function cancelCollectionsRequest(){collectionsRequest++;collectionsController?.abort();collectionsController=null}
+async function loadCollections(tab){
+ const token=readNestHubSession()?.token,target=$('nhCollections');if(!token||!target)return;
+ cancelCollectionsRequest();const seq=collectionsRequest,controller=new AbortController();collectionsController=controller;
+ const current=()=>seq===collectionsRequest&&!controller.signal.aborted&&readNestHubSession()?.token===token&&target.isConnected;
+ target.textContent='Loading tuition and collections…';
+ try{
+  const res=await fetch('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_collections_overview',{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+  const d=await res.json().catch(()=>null);if(!current())return;
+  if(!res.ok||!validCollectionsOverview(d))throw Error('Invalid collections response');
+  renderCollections(target,buildCollectionsOverview(d),tab,renderReportPeriodSelector,usageEvent);usageEvent('report_loaded',{operation:'collections_'+tab.toLowerCase()});
+ }catch(error){if(current()){usageEvent('api_failed',{operation:'collections_'+tab.toLowerCase()});target.textContent='Unable to load collections. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>loadCollections(tab));target.append(retry)}}finally{if(current())collectionsController=null}
 }
 let serviceRequest=0,serviceController=null;
 function cancelServiceRequest(){serviceRequest++;serviceController?.abort();serviceController=null}
@@ -427,7 +442,7 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();curriculumRequest++;experiencesRequest++;
+teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();curriculumRequest++;experiencesRequest++;
 $('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();$('nhTeacherDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
@@ -456,6 +471,7 @@ if(page==='growth'&&actualTab==='Overview')loadSalesOverview();
 if(page==='growth'&&actualTab==='Pipeline')loadSalesPipeline();
 if(page==='growth'&&actualTab==='Trials & visits')loadTrialList();
 if(page==='growth'&&actualTab==='Service')loadServiceOverview();
+if(page==='collections'&&['Overview','Payments','Billing'].includes(actualTab))loadCollections(actualTab);
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -484,7 +500,7 @@ try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type'
 catch(error){if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_failed',{kind:usageKind});showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{endUsage('logout');cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{endUsage('logout');cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
