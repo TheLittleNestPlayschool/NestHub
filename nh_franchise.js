@@ -42,3 +42,47 @@ export function renderFranchiseDetail(root,model,tab,track=()=>{}){
  const head=el('div','nh-franchise-account-row nh-pipeline-header');for(const l of ['Account','Type','Status','Last recorded login','Created'])head.append(el('span','',l));results.append(head);for(const r of rows){const line=el('div','nh-franchise-account-row'),name=el('div','nh-franchise-account-name');name.append(el('strong','',value(r.name)+(id(r.id)===id(a.id)?' (you)':'')),el('small','',value(r.email)));line.append(name,el('span','',title(r.account_type)),el('span',r.is_active===true?'nh-franchise-active':'',status(r.is_active)),el('span','',stamp(r.last_login_at)),el('span','',stamp(r.created_at)));results.append(line)}};
  search.addEventListener('input',draw);s.addEventListener('change',()=>{track('report_filter_changed',{operation:'franchise_accounts',filter:'status'});draw()});draw();root.append(el('p','nh-empty','NestHub accounts only. Staff and NestHome parent accounts are shown in their own sections. Account creation and changes are managed by Head Office. Login timestamps are recorded values.'));
 }
+
+/* Shared administrative templates and active NestGuide forms. */
+export function validFranchiseDocuments(d){
+ const valid=(row,key)=>row&&Number.isInteger(row.id)&&row.id>0&&typeof row.form_name==='string'&&row.form_name.trim()&&typeof row[key]==='string'&&row[key].trim();
+ return Number.isInteger(d?.franchise_id)&&d.franchise_id>0&&Array.isArray(d.administrative_forms)&&Array.isArray(d.teacher_forms)&&d.administrative_forms.every(r=>valid(r,'file_path'))&&d.teacher_forms.every(r=>valid(r,'file_name')&&r.is_active===true);
+}
+export function franchiseDocumentUrl(data,filename){
+ if(!Array.isArray(data?.signed_files)||data.signed_files.length!==1||typeof data.signed_files[0]?.url!=='string')throw Error('Invalid download response');
+ const u=new URL(data.signed_files[0].url);
+ if(u.protocol!=='https:'||u.hostname!=='forms-vault.s3.ap-southeast-2.amazonaws.com'||u.port||u.username||u.password||decodeURIComponent(u.pathname)!=='/'+filename||!u.searchParams.has('X-Amz-Signature'))throw Error('Invalid document URL');
+ return u.href;
+}
+export function renderFranchiseDocuments(root,data,download,track=()=>{},current=()=>true){
+ root.replaceChildren();
+ for(const [source,label,rows,key] of [['administrative','Administrative forms',data.administrative_forms,'file_path'],['teacher','Teacher resources',data.teacher_forms,'file_name']]){
+  const section=el('section','nh-franchise-section');
+  section.append(el('h3','',label+' ('+rows.length+')'));
+  if(!rows.length)section.append(el('p','nh-empty','No forms available.'));
+  for(const r of rows){
+   const row=el('div','nh-item'),details=el('div'),button=el('button','nh-shell-link','Download'),status=el('small');
+   details.append(el('strong','',r.form_name),el('small','',clean(r.form_description)||r[key]),status);
+   status.setAttribute('role','status');button.type='button';
+   row.append(details,button);section.append(row);
+   button.addEventListener('click',async()=>{
+    if(!current()||button.disabled)return;
+    button.disabled=true;button.textContent='Preparing…';status.replaceChildren();
+    track('document_download_requested',{source});
+    try{
+     const url=await download(source,r.id,r[key]);
+     if(!current()||!row.isConnected)return;
+     const link=el('a','nh-franchise-link','Open file if download did not start');
+     link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+     link.addEventListener('click',e=>{if(!current())e.preventDefault()});
+     status.append(link);
+     try{link.click()}catch{}
+     track('document_download_link_ready',{source});
+    }catch{
+     if(current()&&row.isConnected){status.textContent='Unable to prepare this file. Please retry.';track('document_download_failed',{source})}
+    }finally{if(current()&&row.isConnected){button.disabled=false;button.textContent='Download'}}
+   });
+  }
+  root.append(section);
+ }
+}
