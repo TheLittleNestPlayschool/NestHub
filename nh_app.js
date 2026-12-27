@@ -1,5 +1,5 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=25';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=26';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
@@ -7,7 +7,7 @@ import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 import {validMediaOverview,mergeMediaOverview,mediaSummary,renderMediaOverview} from './nh_media.js?v=1';
 import {validMomentsOverview,mergeMomentsOverview,momentsSummary,renderMomentsOverview} from './nh_moments.js?v=1';
 import {validParentEngagement,mergeParentEngagement,parentEngagementSummary,renderParentEngagement} from './nh_engagement.js?v=1';
-import {validFranchiseDetail,franchiseDetailModel,renderFranchiseDetail} from './nh_franchise.js?v=1';
+import {validFranchiseDetail,franchiseDetailModel,renderFranchiseDetail,validFranchiseDocuments,franchiseDocumentUrl,renderFranchiseDocuments} from './nh_franchise.js?v=2';
 import {validCollectionsOverview,buildCollectionsOverview,renderCollections} from './nh_collections.js?v=1';
 import {validServiceOverview,buildServiceOverview,renderServiceOverview} from './nh_service.js?v=1';
 import {validTrialList,buildTrialList,renderTrialList} from './nh_trials.js?v=1';
@@ -130,17 +130,30 @@ usageEvent('report_loaded',{operation:'student_detail'});return detail;
 let franchiseRequest=0,franchiseController=null;
 function cancelFranchiseRequest(){franchiseRequest++;franchiseController?.abort();franchiseController=null}
 async function loadFranchiseDetail(tab){
- const token=readNestHubSession()?.token,target=$('nhFranchiseDetail');if(!token||!target)return;
+ const session=readNestHubSession(),token=session?.token,target=$('nhFranchiseDetail');if(!token||!target)return;
  cancelFranchiseRequest();const seq=franchiseRequest,controller=new AbortController();franchiseController=controller;
  const current=()=>seq===franchiseRequest&&!controller.signal.aborted&&readNestHubSession()?.token===token&&target.isConnected;
- target.textContent='Loading franchise information…';
+ const documents=tab==='Documents',operation='franchise_'+tab.toLowerCase().replace(/ /g,'_');
+ const base='https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/';
+ const get=async path=>{const res=await fetch(base+path,{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});const d=await res.json().catch(()=>null);if(!res.ok)throw Error('Request failed');return d};
+ target.textContent=documents?'Loading documents…':'Loading franchise information…';
  try{
-  const res=await fetch('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_franchise_detail',{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
-  const d=await res.json().catch(()=>null);if(!current())return;
-  if(!res.ok||!validFranchiseDetail(d))throw Error('Invalid franchise response');
-  renderFranchiseDetail(target,franchiseDetailModel(d),tab,usageEvent);usageEvent('report_loaded',{operation:'franchise_'+tab.toLowerCase().replace(/ /g,'_')});
- }catch(error){if(current()){usageEvent('api_failed',{operation:'franchise_'+tab.toLowerCase().replace(/ /g,'_')});target.textContent='Unable to load franchise information. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>loadFranchiseDetail(tab));target.append(retry)}}finally{if(current())franchiseController=null}
+  const d=await get(documents?'nh_franchise_documents':'nh_franchise_detail');if(!current())return;
+  const expected=Number(session?.user?.franchise_id)||0;
+  if(!(documents?validFranchiseDocuments(d):validFranchiseDetail(d))||(expected>0&&Number(d.franchise_id)!==expected))throw Error('Invalid franchise response');
+  if(documents){
+   renderFranchiseDocuments(target,d,async(source,formId,filename)=>{
+    if(!current())throw Error('Screen closed');
+    const params=new URLSearchParams({source,form_id:String(formId)});
+    const result=await get('nh_franchise_document_download?'+params);
+    if(!current())throw Error('Screen closed');
+    return franchiseDocumentUrl(result,filename);
+   },usageEvent,current);
+  }else renderFranchiseDetail(target,franchiseDetailModel(d),tab,usageEvent);
+  usageEvent('report_loaded',{operation});
+ }catch(error){if(current()){usageEvent('api_failed',{operation});target.textContent=documents?'Unable to load documents. ':'Unable to load franchise information. ';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',()=>loadFranchiseDetail(tab));target.append(retry)}}
 }
+
 let collectionsRequest=0,collectionsController=null;
 function cancelCollectionsRequest(){collectionsRequest++;collectionsController?.abort();collectionsController=null}
 async function loadCollections(tab){
@@ -487,7 +500,7 @@ if(page==='growth'&&actualTab==='Pipeline')loadSalesPipeline();
 if(page==='growth'&&actualTab==='Trials & visits')loadTrialList();
 if(page==='growth'&&actualTab==='Service')loadServiceOverview();
 if(page==='collections'&&['Overview','Payments','Billing'].includes(actualTab))loadCollections(actualTab);
-if(page==='franchise'&&['Branch information','Accounts','Account'].includes(actualTab))loadFranchiseDetail(actualTab);
+if(page==='franchise'&&['Branch information','Accounts','Documents','Account'].includes(actualTab))loadFranchiseDetail(actualTab);
 if(page==='dashboard'){loadDashboard();loadHubActionRequests()}
 window.scrollTo({top:0,behavior:'smooth'});
 }
