@@ -1,11 +1,12 @@
 import{LOGIN_ENDPOINT,signInNestHub,readNestHubSession,clearNestHubSession}from'./nh_auth.js';
-import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=26';
+import {createNestHubShell,validAttendanceOverview,renderAttendanceOverview,validCurriculumOverview,renderCurriculumOverview,validClassroomExperiences,renderClassroomExperiences,renderReportPeriodSelector,manilaReportToday,splitReportRange,validDevelopmentOverview,renderDevelopmentOverview} from './nh_shell.js?v=27';
 import {validStudentList,validStudentDetail,renderStudentDirectory} from './nh_students.js?v=2';
 import {validFamilyList,renderFamilyDirectory} from './nh_families.js?v=1';
 import {validTeacherList,validTeacherDetail,renderTeacherDirectory} from './nh_teachers.js?v=3';
 import {startUsage,usageEvent,endUsage} from './nh_usage.js?v=1';
 import {validMediaOverview,mergeMediaOverview,mediaSummary,renderMediaOverview} from './nh_media.js?v=1';
 import {validMomentsOverview,mergeMomentsOverview,momentsSummary,renderMomentsOverview} from './nh_moments.js?v=1';
+import {validParentFeedback,feedbackModel,renderParentFeedback} from './nh_feedback.js?v=1';
 import {validParentEngagement,mergeParentEngagement,parentEngagementSummary,renderParentEngagement} from './nh_engagement.js?v=1';
 import {validFranchiseDetail,franchiseDetailModel,renderFranchiseDetail,validFranchiseDocuments,franchiseDocumentUrl,renderFranchiseDocuments} from './nh_franchise.js?v=2';
 import {validCollectionsOverview,buildCollectionsOverview,renderCollections} from './nh_collections.js?v=1';
@@ -232,6 +233,32 @@ function loadSalesOverview(){
   }catch(error){if(current()){usageEvent('api_failed',{operation:'sales_overview'});progress('Unable to load the complete period. Select Apply to retry.')}}finally{if(current()){salesController=null;selector.busy(false)}}
  }
  selector=renderReportPeriodSelector(controls,{today:manilaReportToday(),track:usageEvent,onApply:run,onCancel(){cancelSalesRequest();selector.busy(false);progress('Loading canceled. Select Apply to retry.')}});
+ run(selector.initialRange);
+}
+let feedbackRequest=0,feedbackController=null;
+function cancelFeedbackRequest(){feedbackRequest++;feedbackController?.abort();feedbackController=null}
+function loadParentFeedback(){
+ const session=readNestHubSession(),token=session?.token,target=$('nhParentFeedback');if(!token||!target)return;
+ target.replaceChildren();
+ const controls=document.createElement('div'),report=document.createElement('div');target.append(controls,report);report.setAttribute('aria-live','polite');
+ const progress=message=>{report.replaceChildren();const p=document.createElement('p');p.className='nh-empty';p.textContent=message;report.append(p)};
+ let selector,snapshot=null,range;
+ function draw(){if(snapshot&&range&&target.isConnected&&readNestHubSession()?.token===token)renderParentFeedback(report,feedbackModel(snapshot,range.start,range.end),usageEvent)}
+ async function run(next){
+  range=next;if(snapshot){draw();return}
+  cancelFeedbackRequest();const seq=feedbackRequest,controller=new AbortController();feedbackController=controller;selector.busy(true);
+  const current=()=>seq===feedbackRequest&&!controller.signal.aborted&&readNestHubSession()?.token===token&&target.isConnected;
+  progress('Loading parent feedback…');
+  try{
+   const res=await fetch('https://x58r-xped-p4y6.n7e.xano.io/api:nKhpVe8d/nh_parent_feedback',{headers:{Accept:'application/json',Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+   const d=await res.json().catch(()=>null);if(!current())return;
+   const expected=Number(session?.user?.franchise_id)||0;
+   if(!res.ok||!validParentFeedback(d)||(expected>0&&d.franchise_id!==expected))throw Error('Invalid feedback response');
+   snapshot=d;usageEvent('report_loaded',{operation:'parent_feedback'});draw();
+  }catch(error){if(current()){snapshot=null;usageEvent('api_failed',{operation:'parent_feedback'});progress('Unable to load feedback. Select Apply to retry.')}}
+  finally{if(current()){feedbackController=null;selector.busy(false)}}
+ }
+ selector=renderReportPeriodSelector(controls,{today:manilaReportToday(),track:usageEvent,onApply:run,onCancel(){cancelFeedbackRequest();selector.busy(false);progress('Loading canceled. Select Apply to retry.')}});
  run(selector.initialRange);
 }
 let engagementRequest=0,engagementController=null;
@@ -470,7 +497,7 @@ if(lines.length&&emojis.length){const icons=document.createElement('span');icons
 function showHome(){startUsage(readNestHubSession()?.token);loginView.classList.add('hidden');homeView.classList.remove('hidden');shell.show();shell.context({user:readNestHubSession()?.user});showPage('dashboard');resetHubHeader();loadHubHeader()}
 function showLogin(){homeView.classList.add('hidden');loginView.classList.remove('hidden');shell.hide()}
 function showPage(page,tab=''){
-teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();cancelFranchiseRequest();curriculumRequest++;experiencesRequest++;
+teacherListRequest++;familyListRequest++;studentListRequest++;sessionOverviewRequest++;cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelFeedbackRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();cancelFranchiseRequest();curriculumRequest++;experiencesRequest++;
 $('nhStudentDirectory')?.replaceChildren();$('nhFamilyDirectory')?.replaceChildren();$('nhTeacherDirectory')?.replaceChildren();
 const primary=['dashboard','roster','calendar','messages'];
 $('dashboardPage').classList.toggle('hidden',page!=='dashboard');
@@ -495,6 +522,7 @@ if(page==='learning'&&actualTab==='Development')loadDevelopmentOverview();
 if(page==='parents'&&actualTab==='Media coverage')loadMediaOverview();
 if(page==='parents'&&actualTab==='Special moments')loadMomentsOverview();
 if(page==='parents'&&actualTab==='NestHome engagement')loadParentEngagement();
+if(page==='parents'&&actualTab==='Parent feedback')loadParentFeedback();
 if(page==='growth'&&actualTab==='Overview')loadSalesOverview();
 if(page==='growth'&&actualTab==='Pipeline')loadSalesPipeline();
 if(page==='growth'&&actualTab==='Trials & visits')loadTrialList();
@@ -529,7 +557,7 @@ try{const res=await fetch(ROSTER_ENDPOINT,{method:'POST',headers:{'Content-Type'
 catch(error){if(readNestHubSession()?.token===session.token)usageEvent('roster_submit_failed',{kind:usageKind});showSubmitPopup('Unable to submit',error instanceof Error?error.message:'Unable to save submission.','!',true)}
 finally{submitting=false;$('hubSubmit').disabled=!$('hubText').value.trim()}
 });
-$('signOut').addEventListener('click',()=>{endUsage('logout');cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();cancelFranchiseRequest();curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
+$('signOut').addEventListener('click',()=>{endUsage('logout');cancelAttendanceRequest();cancelDevelopmentRequest();cancelMediaRequest();cancelMomentsRequest();cancelEngagementRequest();cancelFeedbackRequest();cancelSalesRequest();cancelPipelineRequest();cancelTrialRequest();cancelServiceRequest();cancelCollectionsRequest();cancelFranchiseRequest();curriculumRequest++;contextRequest++;dashboardRequest++;studentListRequest++;sessionOverviewRequest++;calendarRequest++;calendarData=null;hubOwnerId=0;talkCurrent=null;talkCanSend=false;talkConversations=[];talkMessageSeq++;talkLoadSeq++;talkActionSeq++;talkActionRequests=[];talkActionLoading=false;talkActionError='';talkActionUserId=0;talkCloseOutcome(true);$('messagesPage').querySelector('.nh-talk-grid').classList.remove('has-active');clearNestHubSession();resetHubHeader();showLogin()});
 
 /*   NestHub messaging — franchise oversight and participant replies*/
 const TALK_API='https://x58r-xped-p4y6.n7e.xano.io/api:o_oYSIFY/';
